@@ -23,7 +23,7 @@ default_states = {
     'view_mode': "주간 추이 (최근 8주)", 't_amt': True, 't_sales': False, 't_next': False,
     't_avg': False, 't_wd': False, 't_we': False, 't_walk': False, 't_move': False,
     't_est': False, 't_cnt': False, 't_rate': False, 't_unit': False, 
-    't_onl': False, 't_can': False,
+    't_onl': False, 't_can': False, 'show_comparison': False,
     'wow_prev': '전월동일누적분', 'wow_curr': ''
 }
 for key, value in default_states.items():
@@ -221,7 +221,6 @@ with c_cal2:
     if is_weekly_selected:
         st.markdown("<div style='font-size:11px; color:#ef4444; margin-top:2px; font-weight:bold;'>🔒 주간 실적 조회 중 (달력 잠김)</div>", unsafe_allow_html=True)
 
-# 선택한 조회 기준일에 따라 동적 카테고리 라벨 자동 생성
 curr_mtd_label = f"[{selected_date.month}/{selected_date.day}일]당월누적"
 prev1_mtd_label = "전월동일누적분"
 prev2_mtd_label = "전전월동일누적분"
@@ -1038,19 +1037,19 @@ if all_daily_data:
                 idx = trend_labels.index(label)
                 if vt == "충청호남팀 전체": return trend_pack['W']['tot'][idx]
                 elif vt in ["충청팀 통합", "호남팀 통합"]: return trend_pack['W']['reg'][hc_or_dlr_key][idx]
-                elif "대리점" in vt: return trend_pack['W']['dlr'].get(hc_or_dlr_key, [{'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'online':0,'cancel':0} for _ in range(8)])[idx]
-                else: return trend_pack['W']['hc'].get(hc_or_dlr_key, [{'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'online':0,'cancel':0} for _ in range(8)])[idx]
+                elif "대리점" in vt: return trend_pack['W']['dlr'].get(hc_or_dlr_key, [{'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for _ in range(8)])[idx]
+                else: return trend_pack['W']['hc'].get(hc_or_dlr_key, [{'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for _ in range(8)])[idx]
             elif label in month_labels:
                 if vt == "충청호남팀 전체": return trend_pack['M']['tot'][label]
                 elif vt in ["충청팀 통합", "호남팀 통합"]: return trend_pack['M']['reg'][hc_or_dlr_key][label]
-                elif "대리점" in vt: return trend_pack['M']['dlr'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'online':0,'cancel':0} for lbl in month_labels})[label]
-                else: return trend_pack['M']['hc'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'online':0,'cancel':0} for lbl in month_labels})[label]
+                elif "대리점" in vt: return trend_pack['M']['dlr'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for lbl in month_labels})[label]
+                else: return trend_pack['M']['hc'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for lbl in month_labels})[label]
             elif label in mtd_labels:
                 if vt == "충청호남팀 전체": return trend_pack['MTD']['tot'][label]
                 elif vt in ["충청팀 통합", "호남팀 통합"]: return trend_pack['MTD']['reg'][hc_or_dlr_key][label]
-                elif "대리점" in vt: return trend_pack['MTD']['dlr'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'online':0,'cancel':0} for lbl in mtd_labels})[label]
-                else: return trend_pack['MTD']['hc'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'online':0,'cancel':0} for lbl in mtd_labels})[label]
-            return {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'online':0,'cancel':0}
+                elif "대리점" in vt: return trend_pack['MTD']['dlr'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for lbl in mtd_labels})[label]
+                else: return trend_pack['MTD']['hc'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for lbl in mtd_labels})[label]
+            return {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0}
         
         if vt == "충청호남팀 전체":
             ct, data_key = "충청호남팀 전체", "tot"
@@ -1157,18 +1156,22 @@ if all_daily_data:
                 if not any(st.session_state[k] for k in metric_toggle_keys):
                     st.session_state['t_amt'] = True
 
-        t_c1, t_c2 = st.columns([6, 4])
+        t_c1, t_c2, t_c3 = st.columns([4.5, 4.3, 1.2])
         with t_c1:
             filter_badge = ""
             if st.session_state['t_wd']:
-                filter_badge = " <span style='background-color:#dbeafe; color:#1d4ed8; padding:3px 8px; border-radius:6px; font-size:12px; margin-left:6px; border:1px solid #93c5fd;'>⚡ 최상위 필터: 주중(월~금) 기준</span>"
+                filter_badge += " <span style='background-color:#dbeafe; color:#1d4ed8; padding:3px 8px; border-radius:6px; font-size:12px; margin-left:6px; border:1px solid #93c5fd;'>⚡ 주중 기준</span>"
             elif st.session_state['t_we']:
-                filter_badge = " <span style='background-color:#fee2e2; color:#dc2626; padding:3px 8px; border-radius:6px; font-size:12px; margin-left:6px; border:1px solid #fca5a5;'>⚡ 최상위 필터: 주말(토~일) 기준</span>"
+                filter_badge += " <span style='background-color:#fee2e2; color:#dc2626; padding:3px 8px; border-radius:6px; font-size:12px; margin-left:6px; border:1px solid #fca5a5;'>⚡ 주말 기준</span>"
+            if st.session_state['show_comparison']:
+                filter_badge += f" <span style='background-color:#fef08a; color:#854d0e; padding:3px 8px; border-radius:6px; font-size:12px; margin-left:6px; border:1px solid #fde047;'>📊 비교 중: {sel_prev.split(' ')[0]} vs {sel_curr.split(' ')[0]}</span>"
             st.markdown(f"<h4>📈 {ct} 실적 추이 그래프{filter_badge}</h4>", unsafe_allow_html=True)
         with t_c2:
             st.markdown("<div class='mode-toggle'>", unsafe_allow_html=True)
-            vm = st.radio("보기 기준", ["주간 추이 (최근 8주)", "월간 누적 추이 (자동갱신)", "🔥 최근 4주 목표 vs 실적"], horizontal=True, label_visibility="collapsed", key='view_mode_selector')
+            vm = st.radio("보기 기준", ["주간 추이 (최근 8주)", "월간 누적 추이", "🔥 최근 4주"], horizontal=True, label_visibility="collapsed", key='view_mode_selector')
             st.markdown("</div>", unsafe_allow_html=True)
+        with t_c3:
+            st.button("✅ 비교데이터 ON" if st.session_state['show_comparison'] else "📊 비교데이터 OFF", on_click=toggle_state, args=('show_comparison',), use_container_width=True, type="primary" if st.session_state['show_comparison'] else "secondary")
             
         is_m = "월간" in vm
         
@@ -1207,12 +1210,9 @@ if all_daily_data:
             la = month_labels if is_m else trend_labels
             la_chart = [f"<b>{l}</b>" for l in la] 
             
-            if st.session_state['t_wd']:
-                pack_key = 'M_WD' if is_m else 'W_WD'
-            elif st.session_state['t_we']:
-                pack_key = 'M_WE' if is_m else 'W_WE'
-            else:
-                pack_key = 'M' if is_m else 'W'
+            if st.session_state['t_wd']: pack_key = 'M_WD' if is_m else 'W_WD'
+            elif st.session_state['t_we']: pack_key = 'M_WE' if is_m else 'W_WE'
+            else: pack_key = 'M' if is_m else 'W'
 
             if vt == "충청호남팀 전체": sd = [trend_pack[pack_key]['tot'][l if is_m else trend_labels.index(l)] for l in la]
             elif vt in ["충청팀 통합", "호남팀 통합"]: sd = [trend_pack[pack_key]['reg'][data_key][l if is_m else trend_labels.index(l)] for l in la]
@@ -1277,6 +1277,63 @@ if all_daily_data:
             
             y_r = [(c/e*100) if e>0 else 0 for e, c in zip(y_e, y_c)]
             y_u = [(a*100000/(c*10)) if c>0 else 0 for a, c in zip(y_a, y_c)] 
+            
+            def draw_comparison(key_name, y_array, color, yaxis='y'):
+                if not st.session_state['show_comparison']: return
+                
+                if key_name == 'amt_walk':
+                    p_val = (pv.get('amt',0) - pv.get('amt_move',0)) / 100000
+                    t_val = (tv.get('amt',0) - tv.get('amt_move',0)) / 100000
+                    is_rt, is_ut, unit = False, False, "억"
+                elif key_name == 'rate':
+                    p_val = (pv.get('cnt',0)/pv.get('est',0)*100) if pv.get('est',0) else 0
+                    t_val = (tv.get('cnt',0)/tv.get('est',0)*100) if tv.get('est',0) else 0
+                    is_rt, is_ut, unit = True, False, "%"
+                elif key_name == 'unit':
+                    p_val = (pv.get('amt',0)*100000/(pv.get('cnt',0)*10)) if pv.get('cnt',0) else 0
+                    t_val = (tv.get('amt',0)*100000/(tv.get('cnt',0)*10)) if tv.get('cnt',0) else 0
+                    is_rt, is_ut, unit = False, True, "만"
+                elif key_name in ['est', 'cnt']:
+                    p_val = pv.get(key_name, 0)
+                    t_val = tv.get(key_name, 0)
+                    is_rt, is_ut, unit = False, False, "건"
+                else:
+                    p_val = pv.get(key_name, 0) / 100000
+                    t_val = tv.get(key_name, 0) / 100000
+                    is_rt, is_ut, unit = False, False, "억"
+                    
+                delta = t_val - p_val
+                
+                if is_rt:
+                    pct_str = f"{delta:+.1f}p%"
+                else:
+                    pct_val = (delta / abs(p_val) * 100) if p_val else 0
+                    fmt = "+.2f" if unit == "억" else "+.0f"
+                    pct_str = f"{delta:{fmt}}{unit} ({pct_val:+.0f}%)"
+                    
+                arrow_s = "🔺" if delta > 0 else ("🔻" if delta < 0 else "-")
+                tc = "#b91c1c" if delta > 0 else ("#1d4ed8" if delta < 0 else "#475569")
+                
+                fig.add_hline(y=p_val, line_dash="dot", line_width=2, line_color=color, opacity=0.8,
+                              annotation_text=f"비교({sel_prev.split(' ')[0]}): {p_val:.1f}{unit}", annotation_position="top left",
+                              annotation_font=dict(size=12, color=color, weight="bold"), yref=yaxis)
+                
+                idx = la.index(sel_curr) if sel_curr in la else -1
+                xp, yp = la_chart[idx], y_array[idx]
+                
+                fig.add_annotation(
+                    x=xp, y=yp, text=f"<b>{pct_str} {arrow_s}</b>",
+                    showarrow=True, arrowhead=2, arrowsize=1, arrowwidth=2.5, arrowcolor=color,
+                    ax=0, ay=-45 if delta >= 0 else 45, yref=yaxis,
+                    font=dict(size=12, color=tc), bgcolor="rgba(255,255,255,0.9)", 
+                    bordercolor=color, borderwidth=1.5, borderpad=3
+                )
+                
+                fig.add_trace(go.Scatter(
+                    x=[xp], y=[yp], mode='markers', hoverinfo='skip',
+                    marker=dict(size=25, color='rgba(0,0,0,0)', line=dict(color=color, width=4)),
+                    showlegend=False, yaxis=yaxis
+                ))
                     
             if any([st.session_state[k] for k in metric_toggle_keys]):
                 fig = go.Figure()
@@ -1286,15 +1343,19 @@ if all_daily_data:
                 if st.session_state['t_amt']:
                     active_y_vals.extend(y_a)
                     fig.add_trace(go.Scatter(x=la_chart, y=y_a, mode='lines+markers+text', name='계약액', text=[f"<b>{v:.2f}억</b>" for v in y_a], textposition='top center', cliponaxis=False, textfont=dict(size=15, color='black'), line=dict(color='#0f172a', width=4), marker=dict(size=ms, color=['#0f172a'] * (len(la)-1) + ['#dc2626'], line=dict(width=2, color='white'))))
+                    draw_comparison('amt', y_a, '#0f172a', 'y1')
                 if st.session_state['t_sales']:
                     active_y_vals.extend(y_s)
                     fig.add_trace(go.Scatter(x=la_chart, y=y_s, mode='lines+markers+text', name='당월매출순증분', text=[f"<b>{v:.2f}억</b>" for v in y_s], textposition='bottom right', cliponaxis=False, textfont=dict(size=15, color='#0d9488'), line=dict(color='#14b8a6', width=3), marker=dict(size=ms, line=dict(width=2, color='white'))))
+                    draw_comparison('sales', y_s, '#14b8a6', 'y1')
                 if st.session_state['t_next']:
                     active_y_vals.extend(y_n)
                     fig.add_trace(go.Scatter(x=la_chart, y=y_n, mode='lines+markers+text', name='이월매출(순증분)', text=[f"<b>{v:.2f}억</b>" for v in y_n], textposition='top left', cliponaxis=False, textfont=dict(size=15, color='#d97706'), line=dict(color='#f59e0b', width=3), marker=dict(size=ms, line=dict(width=2, color='white'))))
+                    draw_comparison('next_sales', y_n, '#f59e0b', 'y1')
                 if st.session_state['t_onl']:
                     active_y_vals.extend(y_onl)
                     fig.add_trace(go.Scatter(x=la_chart, y=y_onl, mode='lines+markers+text', name='온라인매출(순증분)', text=y_onl_txt, textposition='top right', cliponaxis=False, textfont=dict(size=14, color='#0284c7'), line=dict(color='#38bdf8', width=3), marker=dict(size=ms, line=dict(width=2, color='white'))))
+                    draw_comparison('online', y_onl, '#38bdf8', 'y1')
                 
                 if st.session_state['t_avg']: 
                     active_y_vals.extend(y_av)
@@ -1306,26 +1367,34 @@ if all_daily_data:
                 if st.session_state['t_walk']:
                     active_y_vals.extend(y_wk)
                     fig.add_trace(go.Scatter(x=la_chart, y=y_wk, mode='lines+markers+text', name='워크인', text=yw_txt, textposition='top center', cliponaxis=False, textfont=dict(size=14, color='#f97316'), line=dict(color='#f97316', width=3, dash='dot'), marker=dict(size=ms, line=dict(width=2, color='white'))))
+                    draw_comparison('amt_walk', y_wk, '#f97316', 'y1')
                 if st.session_state['t_move']:
                     active_y_vals.extend(y_m)
                     fig.add_trace(go.Scatter(x=la_chart, y=y_m, mode='lines+markers+text', name='입주', text=ym_txt, textposition='bottom center', cliponaxis=False, textfont=dict(size=14, color='#a855f7'), line=dict(color='#a855f7', width=3, dash='dot'), marker=dict(size=ms, line=dict(width=2, color='white'))))
+                    draw_comparison('amt_move', y_m, '#a855f7', 'y1')
                 if st.session_state['t_est']:
                     fig.add_trace(go.Scatter(x=la_chart, y=y_e, mode='lines+markers+text', name='견적건', text=[f"<b>{v:,.0f}건</b>" for v in y_e], textposition='top center', cliponaxis=False, textfont=dict(size=15, color='#4338ca'), line=dict(color='#4338ca', width=3), marker=dict(size=ms, line=dict(width=2, color='white')), yaxis='y2'))
+                    draw_comparison('est', y_e, '#4338ca', 'y2')
                 if st.session_state['t_cnt']:
                     fig.add_trace(go.Scatter(x=la_chart, y=y_c, mode='lines+markers+text', name='계약건', text=[f"<b>{v:,.0f}건</b>" for v in y_c], textposition='bottom center', cliponaxis=False, textfont=dict(size=15, color='#10b981'), line=dict(color='#10b981', width=3), marker=dict(size=ms, line=dict(width=2, color='white')), yaxis='y2'))
+                    draw_comparison('cnt', y_c, '#10b981', 'y2')
                 if st.session_state['t_rate']:
                     fig.add_trace(go.Scatter(x=la_chart, y=y_r, mode='lines+markers+text', name='계약률', text=[f"<b>{v:.1f}%</b>" for v in y_r], textposition='top right', cliponaxis=False, textfont=dict(size=15, color='#ca8a04'), line=dict(color='#ca8a04', width=3), marker=dict(size=ms, line=dict(width=2, color='white')), yaxis='y3'))
+                    draw_comparison('rate', y_r, '#ca8a04', 'y3')
                 if st.session_state['t_unit']:
                     fig.add_trace(go.Scatter(x=la_chart, y=y_u, mode='lines+markers+text', name='객단가', text=[f"<b>{int(v):,}만</b>" for v in y_u], textposition='bottom left', cliponaxis=False, textfont=dict(size=15, color='#ec4899'), line=dict(color='#ec4899', width=3), marker=dict(size=ms, line=dict(width=2, color='white')), yaxis='y4'))
+                    draw_comparison('unit', y_u, '#ec4899', 'y4')
                 if st.session_state['t_can']:
                     active_y_vals.extend(y_can)
                     fig.add_trace(go.Scatter(x=la_chart, y=y_can, mode='lines+markers+text', name='취소액', text=[f"<b>{v:.2f}억</b>" for v in y_can], textposition='bottom left', cliponaxis=False, textfont=dict(size=14, color='#9f1239'), line=dict(color='#e11d48', width=3, dash='dot'), marker=dict(size=ms, line=dict(width=2, color='white'))))
+                    draw_comparison('cancel', y_can, '#e11d48', 'y1')
                 
                 yaxis_cfg = dict(title="", tickformat=".1f", ticksuffix="억", gridcolor='#f1f5f9')
                 if active_y_vals:
                     max_y = max(active_y_vals)
                     min_y = min(active_y_vals)
-                    y_top = max_y * 1.28 if max_y > 0 else 1.0
+                    cext = 1.35 if st.session_state['show_comparison'] else 1.28
+                    y_top = max_y * cext if max_y > 0 else 1.0
                     y_bot = (min_y * 1.25) if min_y < 0 else (-max(max_y * 0.12, 0.08))
                     yaxis_cfg['range'] = [y_bot, y_top]
                     if max_y > 2.5:
@@ -1338,7 +1407,8 @@ if all_daily_data:
                 if active_cnt_vals:
                     max_c = max(active_cnt_vals)
                     if max_c > 0:
-                        yaxis2_cfg['range'] = [-max(max_c * 0.12, 1), max_c * 1.28]
+                        cext_c = 1.35 if st.session_state['show_comparison'] else 1.28
+                        yaxis2_cfg['range'] = [-max(max_c * 0.12, 1), max_c * cext_c]
 
                 fig.update_layout(
                     height=580, margin=dict(l=35, r=35, t=80, b=45), plot_bgcolor='white', 
