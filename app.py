@@ -31,7 +31,7 @@ for key, value in default_states.items():
         st.session_state[key] = value
 
 metric_toggle_keys = ['t_amt', 't_sales', 't_next', 't_avg', 't_walk', 't_move', 't_est', 't_cnt', 't_rate', 't_unit', 't_onl', 't_can']
-EXCLUDED_HCS = ["장재형", "강지인"]
+EXCLUDED_HCS = ["장재형", "강지인", "이민호"]
 
 @st.cache_resource
 def init_connection():
@@ -75,9 +75,11 @@ css_styles = [
     "h1, h3, h4 { font-weight: 900 !important; margin: 0; }",
     "h1 { font-size: 16px !important; color: white !important; display:flex; align-items:center; }",
     "h4 { font-size: 14px !important; color: #1e293b !important; }",
-    ".wow-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }",
-    ".wow-table th { background-color: #1e293b; color: white; padding: 8px; text-align: center; border: 1px solid #334155; font-weight: 900; font-size: 13px;}",
-    ".wow-table td { padding: 8px; text-align: right; border: 1px solid #cbd5e1; background-color: white; font-size: 14px; font-weight: 700;}",
+    ".wow-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }",
+    ".wow-table th { background-color: #1e293b; color: white; padding: 6px 3px; text-align: center; border: 1px solid #334155; font-weight: 900; font-size: 12px; line-height: 1.25; word-break: keep-all; }",
+    ".wow-table th.sub-th { background-color: #334155; color: #e2e8f0; font-size: 11px; font-weight: 700; padding: 6px 2px; }",
+    ".wow-table td { padding: 7px 3px; text-align: right; border: 1px solid #cbd5e1; background-color: white; font-size: 13px; font-weight: 700; letter-spacing: -0.3px; word-break: keep-all; }",
+    ".wow-table td.sub-td { font-size: 11.5px; background-color: #f8fafc; color: #334155; }",
     ".wow-up { color: #dc2626; font-weight: 900; }",
     ".wow-down { color: #2563eb; font-weight: 900; }",
     ".wow-same { color: #64748b; font-weight: 600; }",
@@ -380,7 +382,7 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
             raw_snapshots[cur_dt][hc_name]['next_next'] = raw_snapshots[cur_dt][hc_name].get('next_next', 0) + t_next_next
 
             if cur_dt not in daily_raw_totals: daily_raw_totals[cur_dt] = {}
-            if mapped_d not in daily_raw_totals[cur_dt]: daily_raw_totals[cur_dt][mapped_d] = {'has_normal': False, 'has_online': False, 'sales': 0, 'next': 0, 'next_next': 0, 'online': 0, 'cancel': 0}
+            if mapped_d not in daily_raw_totals[cur_dt]: daily_raw_totals[cur_dt][mapped_d] = {'has_normal': False, 'has_online': False, 'has_move_sales': False, 'sales': 0, 'sales_move': 0, 'next': 0, 'next_next': 0, 'online': 0, 'cancel': 0}
             daily_raw_totals[cur_dt][mapped_d]['has_normal'] = True
             daily_raw_totals[cur_dt][mapped_d]['sales'] += t_sales
             daily_raw_totals[cur_dt][mapped_d]['next'] += t_next
@@ -396,17 +398,29 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
             if not hc_name or any(x in hc_name for x in sub_kw) or hc_name in exact_kw or is_dealer:
                 continue
             
-            if hc_name not in hc_to_dealer_master:
-                hc_to_dealer_master[hc_name] = get_mapped_dealer(raw_dealer)
+            mapped_d = hc_to_dealer_master.get(hc_name) or get_mapped_dealer(raw_dealer)
+            if hc_name not in hc_to_dealer_master and mapped_d:
+                hc_to_dealer_master[hc_name] = mapped_d
             if hc_name not in existing_hcs:
                 existing_hcs.append(hc_name)
             
             dm = clean_val(safe_get(row, 12)) + clean_val(safe_get(row, 17))
             cm = clean_val(safe_get(row, 3))
+            t_sales_move = clean_val(safe_get(row, 19))  # 입주일보 T열 (전산실적계 = 월 누적 입주매출)
+            
             if cur_dt not in daily_data: daily_data[cur_dt] = {}
             if hc_name not in daily_data[cur_dt]: daily_data[cur_dt][hc_name] = {'amt':0, 'est':0, 'cnt':0, 'amt_we':0, 'amt_wd':0, 'amt_move':0, 'cnt_move':0}
             daily_data[cur_dt][hc_name]['amt_move'] += dm
             daily_data[cur_dt][hc_name]['cnt_move'] += cm
+
+            if cur_dt not in raw_snapshots: raw_snapshots[cur_dt] = {}
+            if hc_name not in raw_snapshots[cur_dt]: raw_snapshots[cur_dt][hc_name] = {}
+            raw_snapshots[cur_dt][hc_name]['sales_move'] = raw_snapshots[cur_dt][hc_name].get('sales_move', 0) + t_sales_move
+
+            if cur_dt not in daily_raw_totals: daily_raw_totals[cur_dt] = {}
+            if mapped_d not in daily_raw_totals[cur_dt]: daily_raw_totals[cur_dt][mapped_d] = {'has_normal': False, 'has_online': False, 'has_move_sales': False, 'sales': 0, 'sales_move': 0, 'next': 0, 'next_next': 0, 'online': 0, 'cancel': 0}
+            daily_raw_totals[cur_dt][mapped_d]['has_move_sales'] = True
+            daily_raw_totals[cur_dt][mapped_d]['sales_move'] += t_sales_move
 
         elif curr_mode == "점별" and len(row) > 1:
             raw_dealer = safe_get(row, 1)
@@ -434,7 +448,7 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
             raw_snapshots[cur_dt][hc_name]['cancel'] = raw_snapshots[cur_dt][hc_name].get('cancel', 0) + t_cancel
 
             if cur_dt not in daily_raw_totals: daily_raw_totals[cur_dt] = {}
-            if mapped_d not in daily_raw_totals[cur_dt]: daily_raw_totals[cur_dt][mapped_d] = {'has_normal': False, 'has_online': False, 'sales': 0, 'next': 0, 'next_next': 0, 'online': 0, 'cancel': 0}
+            if mapped_d not in daily_raw_totals[cur_dt]: daily_raw_totals[cur_dt][mapped_d] = {'has_normal': False, 'has_online': False, 'has_move_sales': False, 'sales': 0, 'sales_move': 0, 'next': 0, 'next_next': 0, 'online': 0, 'cancel': 0}
             daily_raw_totals[cur_dt][mapped_d]['has_online'] = True
             daily_raw_totals[cur_dt][mapped_d]['online'] += t_online
             daily_raw_totals[cur_dt][mapped_d]['cancel'] += t_cancel
@@ -449,7 +463,7 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
         eff_selected_date = selected_date
 
     def get_snap(target_d, hc, min_d=None):
-        res = {'sales':0, 'online':0, 'cancel':0, 'next':0, 'next_next':0}
+        res = {'sales':0, 'sales_move':0, 'online':0, 'cancel':0, 'next':0, 'next_next':0}
         for metric in res.keys():
             valid = [d for d in raw_snapshots.keys() if d <= target_d and hc in raw_snapshots[d] and metric in raw_snapshots[d][hc]]
             if min_d: valid = [d for d in valid if d >= min_d]
@@ -459,17 +473,20 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
         return res
 
     def get_direct_group_snap(target_d, target_dealers, min_d=None):
-        res = {'sales':0, 'online':0, 'cancel':0, 'next':0, 'next_next':0}
+        res = {'sales':0, 'sales_move':0, 'online':0, 'cancel':0, 'next':0, 'next_next':0}
         
         valid_n_dates = [d for d, dlrs in daily_raw_totals.items() if d <= target_d and any(v['has_normal'] for v in dlrs.values())]
         valid_o_dates = [d for d, dlrs in daily_raw_totals.items() if d <= target_d and any(v['has_online'] for v in dlrs.values())]
+        valid_m_dates = [d for d, dlrs in daily_raw_totals.items() if d <= target_d and any(v.get('has_move_sales') for v in dlrs.values())]
         
         if min_d:
             valid_n_dates = [d for d in valid_n_dates if d >= min_d]
             valid_o_dates = [d for d in valid_o_dates if d >= min_d]
+            valid_m_dates = [d for d in valid_m_dates if d >= min_d]
             
         eff_n = max(valid_n_dates) if valid_n_dates else None
         eff_o = max(valid_o_dates) if valid_o_dates else None
+        eff_m = max(valid_m_dates) if valid_m_dates else None
         
         if eff_n:
             for d_name, vals in daily_raw_totals[eff_n].items():
@@ -482,17 +499,24 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
                 if target_dealers is None or d_name in target_dealers:
                     res['online'] += vals['online']
                     res['cancel'] += vals['cancel']
+        if eff_m:
+            for d_name, vals in daily_raw_totals[eff_m].items():
+                if target_dealers is None or d_name in target_dealers:
+                    res['sales_move'] += vals.get('sales_move', 0)
         return res
 
     def get_single_hc_snap(target_d, hc, min_d=None):
-        res = {'sales':0, 'online':0, 'cancel':0, 'next':0, 'next_next':0}
+        res = {'sales':0, 'sales_move':0, 'online':0, 'cancel':0, 'next':0, 'next_next':0}
         valid_n = [d for d, hcs in raw_snapshots.items() if d <= target_d and any('sales' in m for m in hcs.values())]
         valid_o = [d for d, hcs in raw_snapshots.items() if d <= target_d and any('online' in m for m in hcs.values())]
+        valid_m = [d for d, hcs in raw_snapshots.items() if d <= target_d and any('sales_move' in m for m in hcs.values())]
         if min_d:
             valid_n = [d for d in valid_n if d >= min_d]
             valid_o = [d for d in valid_o if d >= min_d]
+            valid_m = [d for d in valid_m if d >= min_d]
         eff_n = max(valid_n) if valid_n else None
         eff_o = max(valid_o) if valid_o else None
+        eff_m = max(valid_m) if valid_m else None
         if eff_n and hc in raw_snapshots[eff_n]:
             res['sales'] = raw_snapshots[eff_n][hc].get('sales', 0)
             res['next'] = raw_snapshots[eff_n][hc].get('next', 0)
@@ -500,9 +524,11 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
         if eff_o and hc in raw_snapshots[eff_o]:
             res['online'] = raw_snapshots[eff_o][hc].get('online', 0)
             res['cancel'] = raw_snapshots[eff_o][hc].get('cancel', 0)
+        if eff_m and hc in raw_snapshots[eff_m]:
+            res['sales_move'] = raw_snapshots[eff_m][hc].get('sales_move', 0)
         return res
 
-    def new_d(): return {'amt':0, 'est':0, 'cnt':0, 'amt_wd':0, 'amt_we':0, 'sales':0, 'next_sales':0, 'amt_move':0, 'cnt_move':0, 'online':0, 'cancel':0}
+    def new_d(): return {'amt':0, 'est':0, 'cnt':0, 'amt_wd':0, 'amt_we':0, 'sales':0, 'sales_move':0, 'prev_carry':0, 'next_sales':0, 'amt_move':0, 'cnt_move':0, 'online':0, 'cancel':0}
 
     def calc_range_metrics(r_start, r_end, target_hcs, target_dealers=None, is_single_hc=False):
         item = new_d()
@@ -529,6 +555,7 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
             snap_prev = snap_fn(r_start - timedelta(days=1), m_start)
             
             item['sales'] = snap_end['sales'] - snap_prev['sales']
+            item['sales_move'] = snap_end['sales_move'] - snap_prev['sales_move']
             item['online'] = snap_end['online'] - snap_prev['online']
             item['cancel'] = snap_end['cancel'] - snap_prev['cancel']
             item['next_sales'] = snap_end['next'] - snap_prev['next']
@@ -545,6 +572,10 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
             m1_sales = snap_m1_end['sales'] - snap_m1_prev['sales']
             m2_sales = snap_m2_end['sales'] - snap_m1_end['next']
             item['sales'] = m1_sales + m2_sales
+            
+            m1_smove = snap_m1_end['sales_move'] - snap_m1_prev['sales_move']
+            m2_smove = snap_m2_end['sales_move']
+            item['sales_move'] = m1_smove + m2_smove
             
             m1_online = snap_m1_end['online'] - snap_m1_prev['online']
             m1_cancel = snap_m1_end['cancel'] - snap_m1_prev['cancel']
@@ -628,8 +659,15 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
     for hc in existing_hcs:
         for lbl, t_date in mtd_target_dates.items():
             m_start = t_date.replace(day=1)
+            prev_m_end = m_start - timedelta(days=1)
+            prev_m_start = prev_m_end.replace(day=1)
+            
             snap = get_snap(t_date, hc, min_d=m_start)
+            prev_m_snap = get_snap(prev_m_end, hc, min_d=prev_m_start)
+            
             trend_hc_mtd[hc][lbl]['sales'] = snap['sales']
+            trend_hc_mtd[hc][lbl]['sales_move'] = snap['sales_move']
+            trend_hc_mtd[hc][lbl]['prev_carry'] = prev_m_snap['next']  # 직전 월 말일 일반일보 M+1 이월매출
             trend_hc_mtd[hc][lbl]['online'] = snap['online']
             trend_hc_mtd[hc][lbl]['cancel'] = snap['cancel']
             trend_hc_mtd[hc][lbl]['next_sales'] = snap['next']
@@ -652,9 +690,15 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
             lbl = f"📊 [월마감] {y%100}년 {m}월"
             m_start = datetime(y, m, 1).date()
             m_end = (m_start.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+            prev_m_end = m_start - timedelta(days=1)
+            prev_m_start = prev_m_end.replace(day=1)
             
             snap = get_snap(m_end, hc, min_d=m_start)
+            prev_m_snap = get_snap(prev_m_end, hc, min_d=prev_m_start)
+            
             trend_hc_m[hc][lbl]['sales'] = snap['sales']
+            trend_hc_m[hc][lbl]['sales_move'] = snap['sales_move']
+            trend_hc_m[hc][lbl]['prev_carry'] = prev_m_snap['next']  # 직전 월 말일 일반일보 M+1 이월매출
             trend_hc_m[hc][lbl]['online'] = snap['online']
             trend_hc_m[hc][lbl]['cancel'] = snap['cancel']
             trend_hc_m[hc][lbl]['next_sales'] = snap['next']
@@ -677,7 +721,7 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
     trend_tot_m = {lbl: new_d() for lbl in month_labels}
     trend_tot_mtd = {lbl: new_d() for lbl in mtd_labels}
     
-    keys_to_sum = ['sales', 'next_sales', 'est', 'cnt', 'amt', 'amt_we', 'amt_wd', 'amt_move', 'cnt_move', 'online', 'cancel']
+    keys_to_sum = ['sales', 'sales_move', 'prev_carry', 'next_sales', 'est', 'cnt', 'amt', 'amt_we', 'amt_wd', 'amt_move', 'cnt_move', 'online', 'cancel']
     for hc in existing_hcs:
         md = hc_to_dealer_master.get(hc, "기타")
         if md in valid_dealers:
@@ -1044,20 +1088,20 @@ if all_daily_data:
                 wk_key = 'W_WD' if day_filter == 'WD' else ('W_WE' if day_filter == 'WE' else 'W')
                 if vt == "충청호남팀 전체": return trend_pack[wk_key]['tot'][idx]
                 elif vt in ["충청팀 통합", "호남팀 통합"]: return trend_pack[wk_key]['reg'][hc_or_dlr_key][idx]
-                elif "대리점" in vt: return trend_pack[wk_key]['dlr'].get(hc_or_dlr_key, [{'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for _ in range(8)])[idx]
-                else: return trend_pack[wk_key]['hc'].get(hc_or_dlr_key, [{'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for _ in range(8)])[idx]
+                elif "대리점" in vt: return trend_pack[wk_key]['dlr'].get(hc_or_dlr_key, [{'amt':0,'est':0,'cnt':0,'sales':0,'sales_move':0,'prev_carry':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for _ in range(8)])[idx]
+                else: return trend_pack[wk_key]['hc'].get(hc_or_dlr_key, [{'amt':0,'est':0,'cnt':0,'sales':0,'sales_move':0,'prev_carry':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for _ in range(8)])[idx]
             elif label in month_labels:
                 m_key = 'M_WD' if day_filter == 'WD' else ('M_WE' if day_filter == 'WE' else 'M')
                 if vt == "충청호남팀 전체": return trend_pack[m_key]['tot'][label]
                 elif vt in ["충청팀 통합", "호남팀 통합"]: return trend_pack[m_key]['reg'][hc_or_dlr_key][label]
-                elif "대리점" in vt: return trend_pack[m_key]['dlr'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for lbl in month_labels})[label]
-                else: return trend_pack[m_key]['hc'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for lbl in month_labels})[label]
+                elif "대리점" in vt: return trend_pack[m_key]['dlr'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'sales_move':0,'prev_carry':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for lbl in month_labels})[label]
+                else: return trend_pack[m_key]['hc'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'sales_move':0,'prev_carry':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for lbl in month_labels})[label]
             elif label in mtd_labels:
                 if vt == "충청호남팀 전체": return trend_pack['MTD']['tot'][label]
                 elif vt in ["충청팀 통합", "호남팀 통합"]: return trend_pack['MTD']['reg'][hc_or_dlr_key][label]
-                elif "대리점" in vt: return trend_pack['MTD']['dlr'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for lbl in mtd_labels})[label]
-                else: return trend_pack['MTD']['hc'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for lbl in mtd_labels})[label]
-            return {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0}
+                elif "대리점" in vt: return trend_pack['MTD']['dlr'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'sales_move':0,'prev_carry':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for lbl in mtd_labels})[label]
+                else: return trend_pack['MTD']['hc'].get(hc_or_dlr_key, {lbl: {'amt':0,'est':0,'cnt':0,'sales':0,'sales_move':0,'prev_carry':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0} for lbl in mtd_labels})[label]
+            return {'amt':0,'est':0,'cnt':0,'sales':0,'sales_move':0,'prev_carry':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0}
         
         if vt == "충청호남팀 전체":
             ct, data_key = "충청호남팀 전체", "tot"
@@ -1070,85 +1114,164 @@ if all_daily_data:
             thc = vt.replace("👤 ", "").split(" - ")[1]
             ct, data_key = f"{thc} 님", thc
             
-        def td_cell(val, p_val, is_unit=False, is_rate=False):
+        def td_cell(val, p_val, is_unit=False, is_rate=False, is_sub=False):
             delta = val - p_val
+            sub_cls = " class='sub-td'" if is_sub else ""
             if is_rate: 
                 v_s = f"+{delta:.1f}p%" if delta > 0 else f"{delta:.1f}p%"
             else:
                 pct_str = ""
                 if p_val != 0:
                     pct_val = (delta / abs(p_val)) * 100
-                    pct_str = f" <span style='font-size:11px; letter-spacing:-0.5px;'>({'+' if pct_val>0 else ''}{pct_val:.0f}%)</span>"
+                    pct_str = f"<br><span style='font-size:10px; letter-spacing:-0.5px;'>({'+' if pct_val>0 else ''}{pct_val:.0f}%)</span>"
                 
                 if is_unit: v_s = f"+{int(delta):,}만{pct_str}" if delta > 0 else f"{int(delta):,}만{pct_str}"
                 else: v_s = f"+{delta:,.0f}{pct_str}" if delta > 0 else f"{delta:,.0f}{pct_str}"
                 
-            if delta > 0: return f"<td style='text-align:center; background-color:#f8fafc;'><span class='wow-up'>{v_s} 🔺</span></td>"
-            elif delta < 0: return f"<td style='text-align:center; background-color:#f8fafc;'><span class='wow-down'>{v_s} 🔻</span></td>"
-            return "<td style='text-align:center; background-color:#f8fafc;'><span class='wow-same'>-</span></td>"
+            if delta > 0: return f"<td{sub_cls} style='text-align:center; background-color:#fef2f2;'><span class='wow-up'>{v_s} 🔺</span></td>"
+            elif delta < 0: return f"<td{sub_cls} style='text-align:center; background-color:#fef2f2;'><span class='wow-down'>{v_s} 🔻</span></td>"
+            return f"<td{sub_cls} style='text-align:center; background-color:#fef2f2;'><span class='wow-same'>-</span></td>"
 
-        def td_val(v, is_pct=False, is_unit=False, is_tgt=False, bg=""):
+        def td_val(v, is_pct=False, is_unit=False, is_tgt=False, bg="", is_sub=False, border_r=""):
             s = f"{v:.1f}%" if is_pct else (f"{int(v):,}" if is_unit else f"{v:,.0f}")
-            c = "color: #1e3a8a; font-weight: 900;" if is_tgt else "font-weight: 600;"
+            sub_cls = " class='sub-td'" if is_sub else ""
+            c = "color: #1e3a8a; font-weight: 900;" if (is_tgt and not is_sub) else ("color: #1e40af; font-weight: 800;" if is_tgt else "font-weight: 600;")
             b = f"background-color:{bg};" if bg else ""
-            return f"<td style='text-align:center; {c} {b}'>{s}</td>"
+            br = f"border-right:{border_r};" if border_r else ""
+            return f"<td{sub_cls} style='text-align:center; {c} {b} {br}'>{s}</td>"
             
-        def td_val_str(v_str, is_tgt=False, bg=""):
+        def td_val_str(v_str, is_tgt=False, bg="", is_sub=False):
+            sub_cls = " class='sub-td'" if is_sub else ""
             c = "color: #1e3a8a; font-weight: 900;" if is_tgt else "font-weight: 600;"
             b = f"background-color:{bg};" if bg else ""
-            return f"<td style='text-align:center; {c} {b}'>{v_str}</td>"
+            return f"<td{sub_cls} style='text-align:center; {c} {b}'>{v_str}</td>"
 
         pv = get_period_data(sel_prev, data_key)
         tv = get_period_data(sel_curr, data_key)
         
-        pa, ta, ps, ts = pv.get('amt',0), tv.get('amt',0), pv.get('sales',0), tv.get('sales',0)
+        pa, ta = pv.get('amt',0), tv.get('amt',0)
+        pm, tm = pv.get('amt_move',0), tv.get('amt_move',0)
+        pw, tw = pa - pm, ta - tm
+
+        p_carry, t_carry = pv.get('prev_carry',0), tv.get('prev_carry',0)
+
+        ps, ts = pv.get('sales',0), tv.get('sales',0)
+        ps_move, ts_move = pv.get('sales_move',0), tv.get('sales_move',0)
+        ps_walk, ts_walk = ps - ps_move, ts - ts_move
+
         po, to = pv.get('online',0), tv.get('online',0)
         pe, te, pc, tc = pv.get('est',0), tv.get('est',0), pv.get('cnt',0), tv.get('cnt',0)
-        pm, tm = pv.get('amt_move',0), tv.get('amt_move',0)
         p_can, t_can = pv.get('cancel',0), tv.get('cancel',0)
         
-        pw, tw = pa - pm, ta - tm
         pr, tr = (pc/pe*100) if pe>0 else 0, (tc/te*100) if te>0 else 0
         pu, tu = (pa/(pc*10)) if pc>0 else 0, (ta/(tc*10)) if tc>0 else 0
         
-        po_pct = f" <span style='font-size:12px; font-weight:900; color:#0284c7;'>({po/ps*100:.0f}%)</span>" if ps > 0 else " <span style='font-size:12px; font-weight:900; color:#64748b;'>(0%)</span>"
-        to_pct = f" <span style='font-size:12px; font-weight:900; color:#0284c7;'>({to/ts*100:.0f}%)</span>" if ts > 0 else " <span style='font-size:12px; font-weight:900; color:#64748b;'>(0%)</span>"
+        po_pct = f"<br><span style='font-size:11px; font-weight:900; color:#0284c7;'>({po/ps*100:.0f}%)</span>" if ps > 0 else "<br><span style='font-size:11px; font-weight:900; color:#64748b;'>(0%)</span>"
+        to_pct = f"<br><span style='font-size:11px; font-weight:900; color:#0284c7;'>({to/ts*100:.0f}%)</span>" if ts > 0 else "<br><span style='font-size:11px; font-weight:900; color:#64748b;'>(0%)</span>"
 
         curr_is_week = "▪️" in str(sel_curr)
         prev_is_week = "▪️" in str(sel_prev)
 
-        disp_ps = "<td style='text-align:center; color:#94a3b8; background-color:#f1f5f9;'>-</td>" if prev_is_week else td_val(ps)
-        disp_po = "<td style='text-align:center; color:#94a3b8; background-color:#f1f5f9;'>-</td>" if prev_is_week else td_val_str(f"{po:,.0f}{po_pct}")
-        
-        disp_ts = "<td style='text-align:center; color:#94a3b8; background-color:#f1f5f9;'>-</td>" if curr_is_week else td_val(ts, is_tgt=True)
-        disp_to = "<td style='text-align:center; color:#94a3b8; background-color:#f1f5f9;'>-</td>" if curr_is_week else td_val_str(f"{to:,.0f}{to_pct}", is_tgt=True)
-        
-        disp_diff_s = "<td style='text-align:center; color:#94a3b8; background-color:#f1f5f9;'>-</td>" if (curr_is_week or prev_is_week) else td_cell(ts, ps)
-        disp_diff_o = "<td style='text-align:center; color:#94a3b8; background-color:#f1f5f9;'>-</td>" if (curr_is_week or prev_is_week) else td_cell(to, po)
+        closed_cell = "<td style='text-align:center; color:#94a3b8; background-color:#e2e8f0;'>-</td>"
+        closed_sub = "<td class='sub-td' style='text-align:center; color:#94a3b8; background-color:#e2e8f0;'>-</td>"
+
+        # 전월이월 (주간 비교 시 음영 처리)
+        disp_pcarry = closed_cell if prev_is_week else td_val(p_carry, bg='#fffbeb')
+        disp_tcarry = closed_cell if curr_is_week else td_val(t_carry, is_tgt=True, bg='#fffbeb')
+        disp_diff_carry = closed_cell if (curr_is_week or prev_is_week) else td_cell(t_carry, p_carry)
+
+        # 총 매출액 + 서브(워크인, 입주) (주간 비교 시 음영 처리)
+        disp_ps = closed_cell if prev_is_week else td_val(ps, border_r="1px dashed #94a3b8")
+        disp_psw = closed_sub if prev_is_week else td_val(ps_walk, is_sub=True)
+        disp_psm = closed_sub if prev_is_week else td_val(ps_move, is_sub=True)
+
+        disp_ts = closed_cell if curr_is_week else td_val(ts, is_tgt=True, border_r="1px dashed #94a3b8")
+        disp_tsw = closed_sub if curr_is_week else td_val(ts_walk, is_tgt=True, is_sub=True)
+        disp_tsm = closed_sub if curr_is_week else td_val(ts_move, is_tgt=True, is_sub=True)
+
+        disp_diff_s = closed_cell if (curr_is_week or prev_is_week) else td_cell(ts, ps)
+        disp_diff_sw = closed_sub if (curr_is_week or prev_is_week) else td_cell(ts_walk, ps_walk, is_sub=True)
+        disp_diff_sm = closed_sub if (curr_is_week or prev_is_week) else td_cell(ts_move, ps_move, is_sub=True)
+
+        # 온라인매출 (주간 비교 시 음영 처리)
+        disp_po = closed_cell if prev_is_week else td_val_str(f"{po:,.0f}{po_pct}")
+        disp_to = closed_cell if curr_is_week else td_val_str(f"{to:,.0f}{to_pct}", is_tgt=True)
+        disp_diff_o = closed_cell if (curr_is_week or prev_is_week) else td_cell(to, po)
 
         html_wow = '''
         <table class="wow-table" style="width: 100%; border: 2px solid #94a3b8; border-radius: 8px; overflow: hidden; margin-top: 8px;">
-            <thead><tr style="background-color: #1e293b; color: white;">
-            <th style="padding: 10px; font-size: 13px; border-right: 2px solid #94a3b8; width:14%;">선택 대상<br><span style="font-size:12px; color:#fde047;">({CT})</span></th>
-            <th style="padding: 10px;">💰 총 계약액<br>(천원)</th><th style="padding: 10px;">💰 총 매출액<br>(천원)</th><th style="padding: 10px;">💻 온라인매출<br>(천원)</th>
-            <th style="padding: 10px;">📝 견적건<br>(건)</th><th style="padding: 10px;">🤝 계약건<br>(건)</th>
-            <th style="padding: 10px; background-color:#334155;">🚶 워크인 계약액<br>(천원)</th><th style="padding: 10px; background-color:#334155;">🏠 입주 계약액<br>(천원)</th>
-            <th style="padding: 10px;">📊 계약률<br>(%)</th><th style="padding: 10px;">💸 객단가<br>(만원)</th><th style="padding: 10px;">📉 총 취소액<br>(천원)</th></tr></thead><tbody>
-            <tr style='background-color: #f8fafc;'><td style='text-align:center; font-weight:900; border-right:2px solid #94a3b8; color:#64748b;'>{SEL_PREV}</td>
-            {TD_PA} {DISP_PS} {DISP_PO} {TD_PE} {TD_PC} {TD_PW} {TD_PM} {TD_PR} {TD_PU} {TD_PCAN} </tr>
-            <tr style='background-color: white;'><td style='text-align:center; font-weight:900; color:#1e3a8a; border-right:2px solid #94a3b8;'>{SEL_CURR}</td>
-            {TD_TA} {DISP_TS} {DISP_TO} {TD_TE} {TD_TC} {TD_TW} {TD_TM} {TD_TR} {TD_TU} {TD_TCAN} </tr>
-            <tr style='background-color: #fef2f2;'><td style='text-align:center; font-weight:900; color:#b91c1c; border-right:2px solid #94a3b8;'>지표 간 증감</td>
-            {DIFF_A} {DIFF_S} {DIFF_O} {DIFF_E} {DIFF_C} {DIFF_W} {DIFF_M} {DIFF_R} {DIFF_U} {DIFF_CAN} </tr></tbody></table>
+            <colgroup>
+                <col style="width: 11%;">
+                <col style="width: 7.5%;"><col style="width: 6.2%;"><col style="width: 6.2%;">
+                <col style="width: 6.8%;">
+                <col style="width: 7.5%;"><col style="width: 6.2%;"><col style="width: 6.2%;">
+                <col style="width: 6.8%;">
+                <col style="width: 5.5%;"><col style="width: 5.5%;">
+                <col style="width: 5.5%;"><col style="width: 5.8%;"><col style="width: 6.8%;">
+            </colgroup>
+            <thead>
+                <tr style="background-color: #1e293b; color: white;">
+                    <th rowspan="2" style="padding: 8px 4px; font-size: 12px; border-right: 2px solid #94a3b8;">선택 대상<br><span style="font-size:11px; color:#fde047;">({CT})</span></th>
+                    <th colspan="3" style="padding: 5px 2px; border-bottom: 1px solid #475569;">💰 총 계약액 (천원)</th>
+                    <th rowspan="2" style="padding: 6px 2px; background-color:#292524; color:#fde68a;">📦 전월이월<br>(천원)</th>
+                    <th colspan="3" style="padding: 5px 2px; border-bottom: 1px solid #475569;">💰 총 매출액 (천원)</th>
+                    <th rowspan="2" style="padding: 6px 2px;">💻 온라인매출<br>(천원)</th>
+                    <th rowspan="2" style="padding: 6px 2px;">📝 견적<br>(건)</th>
+                    <th rowspan="2" style="padding: 6px 2px;">🤝 계약<br>(건)</th>
+                    <th rowspan="2" style="padding: 6px 2px;">📊 계약률<br>(%)</th>
+                    <th rowspan="2" style="padding: 6px 2px;">💸 객단가<br>(만원)</th>
+                    <th rowspan="2" style="padding: 6px 2px;">📉 총 취소액<br>(천원)</th>
+                </tr>
+                <tr>
+                    <th style="padding: 4px 2px; font-size:11.5px; border-right:1px dashed #64748b;">합계</th>
+                    <th class="sub-th">└ 워크인</th>
+                    <th class="sub-th">└ 입주</th>
+                    <th style="padding: 4px 2px; font-size:11.5px; border-right:1px dashed #64748b;">합계</th>
+                    <th class="sub-th">└ 워크인</th>
+                    <th class="sub-th">└ 입주</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr style='background-color: #f8fafc;'>
+                    <td style='text-align:center; font-weight:900; border-right:2px solid #94a3b8; color:#64748b; font-size:12px;'>{SEL_PREV}</td>
+                    {TD_PA} {TD_PW} {TD_PM}
+                    {DISP_PCARRY}
+                    {DISP_PS} {DISP_PSW} {DISP_PSM}
+                    {DISP_PO} {TD_PE} {TD_PC} {TD_PR} {TD_PU} {TD_PCAN}
+                </tr>
+                <tr style='background-color: white;'>
+                    <td style='text-align:center; font-weight:900; color:#1e3a8a; border-right:2px solid #94a3b8; font-size:12px;'>{SEL_CURR}</td>
+                    {TD_TA} {TD_TW} {TD_TM}
+                    {DISP_TCARRY}
+                    {DISP_TS} {DISP_TSW} {DISP_TSM}
+                    {DISP_TO} {TD_TE} {TD_TC} {TD_TR} {TD_TU} {TD_TCAN}
+                </tr>
+                <tr style='background-color: #fef2f2;'>
+                    <td style='text-align:center; font-weight:900; color:#b91c1c; border-right:2px solid #94a3b8; font-size:12px;'>지표 간 증감</td>
+                    {DIFF_A} {DIFF_W} {DIFF_M}
+                    {DIFF_CARRY}
+                    {DIFF_S} {DIFF_SW} {DIFF_SM}
+                    {DIFF_O} {DIFF_E} {DIFF_C} {DIFF_R} {DIFF_U} {DIFF_CAN}
+                </tr>
+            </tbody>
+        </table>
         '''
         
         html_wow = html_wow.replace("{CT}", ct).replace("{SEL_PREV}", str(sel_prev)).replace("{SEL_CURR}", str(sel_curr))
-        html_wow = html_wow.replace("{TD_PA}", td_val(pa)).replace("{DISP_PS}", disp_ps).replace("{DISP_PO}", disp_po).replace("{TD_PE}", td_val(pe)).replace("{TD_PC}", td_val(pc))
-        html_wow = html_wow.replace("{TD_PW}", td_val(pw,bg='#f1f5f9')).replace("{TD_PM}", td_val(pm,bg='#f1f5f9')).replace("{TD_PR}", td_val(pr,True)).replace("{TD_PU}", td_val(pu,False,True)).replace("{TD_PCAN}", td_val(p_can))
-        html_wow = html_wow.replace("{TD_TA}", td_val(ta,is_tgt=True)).replace("{DISP_TS}", disp_ts).replace("{DISP_TO}", disp_to).replace("{TD_TE}", td_val(te,is_tgt=True)).replace("{TD_TC}", td_val(tc,is_tgt=True))
-        html_wow = html_wow.replace("{TD_TW}", td_val(tw,is_tgt=True,bg='#f1f5f9')).replace("{TD_TM}", td_val(tm,is_tgt=True,bg='#f1f5f9')).replace("{TD_TR}", td_val(tr,True,is_tgt=True)).replace("{TD_TU}", td_val(tu,False,True,is_tgt=True)).replace("{TD_TCAN}", td_val(t_can,is_tgt=True))
-        html_wow = html_wow.replace("{DIFF_A}", td_cell(ta,pa)).replace("{DIFF_S}", disp_diff_s).replace("{DIFF_O}", disp_diff_o).replace("{DIFF_E}", td_cell(te,pe)).replace("{DIFF_C}", td_cell(tc,pc))
-        html_wow = html_wow.replace("{DIFF_W}", td_cell(tw,pw)).replace("{DIFF_M}", td_cell(tm,pm)).replace("{DIFF_R}", td_cell(tr,pr,is_rate=True)).replace("{DIFF_U}", td_cell(tu,pu,is_unit=True)).replace("{DIFF_CAN}", td_cell(t_can,p_can))
+        html_wow = html_wow.replace("{TD_PA}", td_val(pa, border_r="1px dashed #94a3b8")).replace("{TD_PW}", td_val(pw, is_sub=True)).replace("{TD_PM}", td_val(pm, is_sub=True))
+        html_wow = html_wow.replace("{DISP_PCARRY}", disp_pcarry)
+        html_wow = html_wow.replace("{DISP_PS}", disp_ps).replace("{DISP_PSW}", disp_psw).replace("{DISP_PSM}", disp_psm)
+        html_wow = html_wow.replace("{DISP_PO}", disp_po).replace("{TD_PE}", td_val(pe)).replace("{TD_PC}", td_val(pc)).replace("{TD_PR}", td_val(pr,True)).replace("{TD_PU}", td_val(pu,False,True)).replace("{TD_PCAN}", td_val(p_can))
+        
+        html_wow = html_wow.replace("{TD_TA}", td_val(ta,is_tgt=True, border_r="1px dashed #94a3b8")).replace("{TD_TW}", td_val(tw,is_tgt=True, is_sub=True)).replace("{TD_TM}", td_val(tm,is_tgt=True, is_sub=True))
+        html_wow = html_wow.replace("{DISP_TCARRY}", disp_tcarry)
+        html_wow = html_wow.replace("{DISP_TS}", disp_ts).replace("{DISP_TSW}", disp_tsw).replace("{DISP_TSM}", disp_tsm)
+        html_wow = html_wow.replace("{DISP_TO}", disp_to).replace("{TD_TE}", td_val(te,is_tgt=True)).replace("{TD_TC}", td_val(tc,is_tgt=True)).replace("{TD_TR}", td_val(tr,True,is_tgt=True)).replace("{TD_TU}", td_val(tu,False,True,is_tgt=True)).replace("{TD_PCAN}", td_val(p_can)).replace("{TD_TCAN}", td_val(t_can,is_tgt=True))
+        
+        html_wow = html_wow.replace("{DIFF_A}", td_cell(ta,pa)).replace("{DIFF_W}", td_cell(tw,pw,is_sub=True)).replace("{DIFF_M}", td_cell(tm,pm,is_sub=True))
+        html_wow = html_wow.replace("{DIFF_CARRY}", disp_diff_carry)
+        html_wow = html_wow.replace("{DIFF_S}", disp_diff_s).replace("{DIFF_SW}", disp_diff_sw).replace("{DIFF_SM}", disp_diff_sm)
+        html_wow = html_wow.replace("{DIFF_O}", disp_diff_o).replace("{DIFF_E}", td_cell(te,pe)).replace("{DIFF_C}", td_cell(tc,pc)).replace("{DIFF_R}", td_cell(tr,pr,is_rate=True)).replace("{DIFF_U}", td_cell(tu,pu,is_unit=True)).replace("{DIFF_CAN}", td_cell(t_can,p_can))
         
         st.markdown(html_wow, unsafe_allow_html=True)
         st.markdown("---")
@@ -1290,7 +1413,6 @@ if all_daily_data:
             y_r = [(c/e*100) if e>0 else 0 for e, c in zip(y_e, y_c)]
             y_u = [(a*100000/(c*10)) if c>0 else 0 for a, c in zip(y_a, y_c)] 
 
-            # 비교데이터용 주중/주말 필터 연동 데이터 조회
             comp_pv = get_period_data(sel_prev, data_key, day_filter=active_day_filter)
             comp_tv = get_period_data(sel_curr, data_key, day_filter=active_day_filter)
             comp_y_extras = []
@@ -1335,14 +1457,12 @@ if all_daily_data:
                 arrow_s = "🔺" if delta > 0 else ("🔻" if delta < 0 else "-")
                 tc = "#dc2626" if delta > 0 else ("#2563eb" if delta < 0 else "#475569")
                 
-                # 1) 가로 점선 (기준선)
                 fig.add_shape(
                     type="line", xref="paper", yref=yaxis,
                     x0=0, x1=1, y0=p_val, y1=p_val,
                     line=dict(color=line_color, width=2.5, dash="dot")
                 )
                 
-                # 2) 점선 중앙에 공백을 내고 들어가는 크고 선명한 비교 정보 박스
                 box_html = (
                     f"<span style='color:{line_color};'>📌 [{label_title}] {prev_short} 기준: <b>{p_val:{val_fmt}}{unit}</b></span>"
                     f" &nbsp;|&nbsp; "
@@ -1361,7 +1481,6 @@ if all_daily_data:
                     borderpad=6
                 )
                 
-                # 3) 조회 기준 시점이 현재 X축에 있으면 해당 점에 하이라이트 링 표시
                 if sel_curr in la:
                     idx = la.index(sel_curr)
                     xp, yp = la_chart[idx], y_array[idx]
