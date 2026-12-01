@@ -2134,4 +2134,42 @@ if st.session_state.get('active_main_screen') == "PROD":
                 d = a - b
                 if abs(d) < 0.05: return "<span class='wow-same'>증감비교 -</span>"
                 pct_s = f" ({d/abs(b)*100:+.0f}%)" if b != 0 else ""
-                return f"<span class='wow-up'>증감비교 +{d:,.0f}{pct_s} 🔺</span>" if d > 0 else f"<span class='wow-
+                return f"<span class='wow-up'>증감비교 +{d:,.0f}{pct_s} 🔺</span>" if d > 0 else f"<span class='wow-down'>증감비교 {d:,.0f}{pct_s} 🔻</span>"
+
+            th = [
+                "<div class='vdt-table-container' style='max-height:55vh;'><table class='wow-table'><thead>",
+                f"<tr style='background:#0f172a;color:white;'><th rowspan='2' style='width:22%;border-right:2px solid #94a3b8;'>품목 / 모델<br><span style='font-size:11px;color:#fde047;'>({sh_lbl} · 단위: 천원)</span></th>",
+                f"<th colspan='3' style='background:#475569;border-right:2px solid #94a3b8;'>⬅️ 비교 ({p_disp})</th>",
+                f"<th colspan='3' style='background:{'#1e3a8a' if show_c_only else '#065f46'};border-right:2px solid #94a3b8;'>➡️ 조회 ({p_sc})</th>",
+                "<th colspan='3' style='background:#334155;'>📊 증감 및 객단가</th></tr>",
+                "<tr>",
+                "<th class='sub-th'>개수</th><th class='sub-th'>금액</th><th class='sub-th' style='border-right:2px solid #94a3b8;'>비중</th>",
+                "<th class='sub-th'>개수</th><th class='sub-th'>금액</th><th class='sub-th' style='border-right:2px solid #94a3b8;'>비중</th>",
+                "<th class='sub-th'>금액증감</th><th class='sub-th'>개수증감</th><th class='sub-th'>객단가</th>",
+                "</tr></thead><tbody>"
+            ]
+            for _, r in dp_tbl.iterrows():
+                is_sr = bool(r.get('is_sum_row', False))
+                tr_bg = "background:#fef9c3;border-top:2px solid #ca8a04;" if is_sr else ""
+                pq_s = "-" if r['amt_only'] else f"<b>{r['pq']:,.0f}개</b>"
+                cq_s = "-" if r['amt_only'] else f"<span style='color:#1d4ed8;font-weight:900;font-size:14px;'>{r['cq']:,.0f}개</span>"
+                qdiff_s = "-" if r['amt_only'] else f"{r['cq']-r['pq']:+,.0f}개"
+                u_s = "-" if r['amt_only'] else f"<b style='color:#0f172a;font-size:13.5px;'>{r['cu']:,.0f}만</b>"
+                th.append(
+                    f"<tr style='{tr_bg}'>"
+                    f"<td style='text-align:left;padding-left:10px;font-weight:900;color:#0f172a;border-right:2px solid #94a3b8;'>{r['item']}</td>"
+                    f"<td class='sub-td' style='text-align:center;'>{pq_s}</td>"
+                    f"<td class='sub-td' style='text-align:right;padding-right:6px;color:#0f172a;font-weight:900;'>{r['pv']:,.0f}</td>"
+                    f"<td class='sub-td' style='text-align:center;border-right:2px solid #94a3b8;color:#0f172a;'><b>{r['psh']:.1f}%</b></td>"
+                    f"<td style='text-align:center;'>{cq_s}</td>"
+                    f"<td style='text-align:right;padding-right:6px;font-weight:900;color:#0f172a;font-size:14px;'>{r['cv']:,.0f}</td>"
+                    f"<td style='text-align:center;border-right:2px solid #94a3b8;'><span style='color:#dc2626;font-weight:900;font-size:14px;'>{r['csh']:.1f}%</span></td>"
+                    f"<td style='text-align:center;background:#fef2f2;'>{_dfm_p(r['cv'], r['pv'])}</td>"
+                    f"<td style='text-align:center;font-weight:900;'>{qdiff_s}</td>"
+                    f"<td style='text-align:center;'>{u_s}</td>"
+                    "</tr>"
+                )
+            th.append("</tbody></table></div>")
+            st.markdown("".join(th), unsafe_allow_html=True)
+        else:
+            st.warning("선택하신 조건에 해당하는 상품 실적이 없습니다.")
