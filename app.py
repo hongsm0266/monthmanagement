@@ -76,15 +76,15 @@ css_styles = [
     "h1, h3, h4 { font-weight: 900 !important; margin: 0; }",
     "h1 { font-size: 17px !important; color: white !important; display:flex; align-items:center; }",
     "h4 { font-size: 14px !important; color: #1e293b !important; }",
-    ".wow-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }",
-    ".wow-table thead th { position: static !important; height: auto !important; vertical-align: middle !important; background-color: #1e293b; color: white; padding: 8px 4px !important; text-align: center; border: 1px solid #334155; font-weight: 900; font-size: 12px; line-height: 1.35 !important; word-break: keep-all; }",
-    ".wow-table thead th.sub-th { background-color: #334155 !important; color: #e2e8f0 !important; font-size: 11px !important; font-weight: 700 !important; padding: 5px 2px !important; }",
-    ".wow-table td { padding: 7px 4px; text-align: right; border: 1px solid #cbd5e1; background-color: white; font-size: 13px; font-weight: 700; letter-spacing: -0.2px; word-break: keep-all; vertical-align: middle; }",
-    ".wow-table td.sub-td { font-size: 12px; background-color: #f8fafc; color: #334155; }",
+    ".wow-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13.5px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }",
+    ".wow-table thead th { position: static !important; height: auto !important; vertical-align: middle !important; background-color: #1e293b; color: white; padding: 8px 4px !important; text-align: center; border: 1px solid #334155; font-weight: 900; font-size: 12.5px; line-height: 1.35 !important; word-break: keep-all; }",
+    ".wow-table thead th.sub-th { background-color: #334155 !important; color: #e2e8f0 !important; font-size: 11.5px !important; font-weight: 800 !important; padding: 5px 2px !important; }",
+    ".wow-table td { padding: 8px 4px; text-align: right; border: 1px solid #cbd5e1; background-color: white; font-size: 13.5px; font-weight: 800; letter-spacing: -0.2px; word-break: keep-all; vertical-align: middle; }",
+    ".wow-table td.sub-td { font-size: 12.5px; background-color: #f8fafc; color: #334155; }",
     ".wow-up { color: #dc2626; font-weight: 900; }",
     ".wow-down { color: #2563eb; font-weight: 900; }",
-    ".wow-same { color: #64748b; font-weight: 600; }",
-    "div.stButton > button { background: #f8fafc !important; color: #020617 !important; font-size: 12px !important; font-weight: 900 !important; border-radius: 6px !important; padding: 5px 8px !important; border: 1px solid #94a3b8 !important; height: auto !important; min-height: 34px; border-bottom: 2px solid #64748b !important; transition: all 0.1s ease !important; }",
+    ".wow-same { color: #64748b; font-weight: 700; }",
+    "div.stButton > button { background: #f8fafc !important; color: #020617 !important; font-size: 12.5px !important; font-weight: 900 !important; border-radius: 6px !important; padding: 5px 8px !important; border: 1px solid #94a3b8 !important; height: auto !important; min-height: 36px; border-bottom: 2px solid #64748b !important; transition: all 0.1s ease !important; }",
     "div.stButton > button[kind='primary'] { background: linear-gradient(180deg, #dbeafe 0%, #bfdbfe 100%) !important; color: #1e3a8a !important; border: 1px solid #60a5fa !important; border-bottom: 2px solid #2563eb !important; }",
     "#org-buttons + div[data-testid='stHorizontalBlock'] > div:nth-child(1) button { background-color: #faf5ff !important; border-color: #e9d5ff !important; color: #9333ea !important; border-bottom: 2px solid #d8b4fe !important; }",
     "#org-buttons + div[data-testid='stHorizontalBlock'] > div:nth-child(1) button[kind='primary'] { background: linear-gradient(180deg, #f3e8ff 0%, #e9d5ff 100%) !important; color: #3b0764 !important; border-bottom: 2px solid #7e22ce !important; }",
@@ -95,6 +95,7 @@ css_styles = [
     ".chart-btn-group { font-size: 11px; font-weight: 800; color: #475569; background: #e2e8f0; border-radius: 4px; padding: 2px 0; text-align: center; margin-bottom: 4px; border: 1px solid #cbd5e1;}",
     ".chart-btn-group-filter { font-size: 11px; font-weight: 900; color: #1e3a8a; background: #dbeafe; border-radius: 4px; padding: 2px 0; text-align: center; margin-bottom: 4px; border: 1px solid #93c5fd;}",
     ".mode-toggle { font-size: 14px; font-weight: 900; color: #0f172a; display:flex; align-items:center; gap:10px;}",
+    "div[role='radiogroup'] label { font-size: 13.5px !important; font-weight: 800 !important; padding: 4px 8px !important; }",
     "</style>"
 ]
 st.markdown("".join(css_styles), unsafe_allow_html=True)
@@ -110,7 +111,7 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-sw_c1, sw_c2, sw_c3 = st.columns([2.4, 2.4, 7.2])
+sw_c1, sw_c2, sw_c3 = st.columns([2.5, 2.5, 7.0])
 with sw_c1:
     st.button(
         "✅ VDT 종합관리 (현재)" if cur_screen == "VDT" else "📊 VDT 종합관리 전환",
@@ -130,9 +131,9 @@ with sw_c2:
         use_container_width=True
     )
 with sw_c3:
-    cur_scr_txt = "📊 VDT 종합관리 화면" if cur_screen == "VDT" else "🛋️ 상품 종합관리 화면 (10대 품목 · 드릴다운 · 계약/매출 탭)"
+    cur_scr_txt = "📊 VDT 종합관리 화면" if cur_screen == "VDT" else "🛋️ 상품 종합관리 화면 (10대 품목 · 계약/매출 전환 · 드릴다운)"
     st.markdown(
-        f"<div style='padding-top:6px; font-size:13px; font-weight:900; color:#1e293b;'>"
+        f"<div style='padding-top:7px; font-size:13.5px; font-weight:900; color:#1e293b;'>"
         f"현재 화면: <span style='color:#1d4ed8;'>{cur_scr_txt}</span></div>",
         unsafe_allow_html=True
     )
@@ -1471,7 +1472,6 @@ if st.session_state.get('active_main_screen') == "PROD":
         set_mname = _col_str_safe(df, '세트 모델명', 26)
         coupon_col = _col_str_safe(df, '상품쿠폰 혜택명', 15)
 
-        # 10대 품목 분류 (일반소파 + 리클라이너 -> 소파 통합)
         cat1 = pd.Series('기타', index=df.index)
         cat1[room == '서재'] = '서재'
         cat1[room == '자녀방'] = '자녀방'
@@ -1568,7 +1568,7 @@ if st.session_state.get('active_main_screen') == "PROD":
                 df.loc[idx_b, 'cat4'] = mn_b.replace('', '침대') + np.where(sz_b != '', " [" + sz_b + "]", "")
                 df.loc[idx_b, 'qty_cnt'] = df.loc[idx_b, 'raw_sq']
 
-        # 5) 주방(식탁·의자): order_key 단위로 식탁 이름만 추출(앞 주방식탁/주방 4인식탁 등 제거, 의자 이름 제외), 수량은 식탁 세트수량만, 금액은 식탁+의자 합산
+        # 5) 주방(식탁·의자): order_key 단위로 식탁 이름만 추출(접두어 제거, 의자 이름 제외), 수량은 식탁 세트수량만, 금액은 식탁+의자 합산
         k_mask = (df['cat1'] == '주방(식탁·의자)')
         if k_mask.any():
             idx_k = df.index[k_mask]
@@ -1667,9 +1667,9 @@ if st.session_state.get('active_main_screen') == "PROD":
         p_dates_sorted = sorted(list(v_dates)) if v_dates else [datetime.now().date()]
         p_min_d, p_max_d = p_dates_sorted[0], p_dates_sorted[-1]
 
-        # 1번 요청 반영: 상품 기준일자 버튼 제거 & 계약 / 매출 전환 탭 배치
+        # 계약 / 매출 전환 탭
         p_mode_tab = st.radio(
-            "상품 실적 구분",
+            "계약 / 매출 전환",
             ["📝 계약 (주간·당월누적·월마감)", "💰 매출 (선택날짜 기준 월누적 비교)"],
             horizontal=True,
             key="p_main_mode",
@@ -1677,13 +1677,12 @@ if st.session_state.get('active_main_screen') == "PROD":
         )
         is_sales_mode = p_mode_tab.startswith("💰 매출")
 
-        # 달력 날짜 선택 (VDT와 동일하게 선택날짜 기준)
         cal_l, cal_r = st.columns([8.5, 3.5])
         with cal_l:
             st.markdown(
-                f"<div style='padding-top:6px; font-size:13.5px; font-weight:900; color:#0f172a;'>"
+                f"<div style='padding-top:6px; font-size:14px; font-weight:900; color:#0f172a;'>"
                 f"📌 기준날짜: <span style='color:#1d4ed8;'>{p_max_d}</span> &nbsp;|&nbsp; "
-                f"<span style='background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:6px; border:1px solid #f59e0b;'>(단위: 천원 · 수량: 개)</span></div>",
+                f"<span style='background:#fef3c7; color:#92400e; padding:3px 10px; border-radius:6px; border:1.5px solid #f59e0b; font-size:13.5px;'>(단위: 천원 · 수량: 개)</span></div>",
                 unsafe_allow_html=True
             )
         with cal_r:
@@ -1716,7 +1715,6 @@ if st.session_state.get('active_main_screen') == "PROD":
             reverse=True
         )
 
-        # 계약 탭: 주간·당월누적·월마감 / 매출 탭: 선택날짜 기준 월누적 비교(주간 제외)
         if is_sales_mode:
             p_curr_opts = ref_mtd_opts + p_m_lbls
             p_prev_opts = ["전월동일누적분", "전전월동일누적분", "전년동일누적분", ref_custom_opt] + p_m_lbls
@@ -1738,7 +1736,6 @@ if st.session_state.get('active_main_screen') == "PROD":
         if st.session_state['p_prev'] not in p_prev_opts:
             st.session_state['p_prev'] = p_prev_opts[0]
 
-        # 3번 요청 반영: 11월마감 선택 시 왼쪽 비교가 전월마감으로, 48주 선택 시 한주전으로 자동 연동
         def _on_p_curr_change():
             cur_v = st.session_state['p_curr']
             if "[월마감]" in str(cur_v) and cur_v in p_m_lbls:
@@ -1782,7 +1779,7 @@ if st.session_state.get('active_main_screen') == "PROD":
 
         is_cp = (st.session_state['p_prev'] == ref_custom_opt)
         cols_q = st.columns([2.2, 3.1, 1.8, 4.9]) if is_cp else st.columns([2.2, 4.9, 4.9])
-        with cols_q[0]: st.markdown("<div style='padding-top:8px;font-weight:900;'>📅 기간 비교 ➡️</div>", unsafe_allow_html=True)
+        with cols_q[0]: st.markdown("<div style='padding-top:8px;font-weight:900;font-size:14px;'>📅 기간 비교 ➡️</div>", unsafe_allow_html=True)
         with cols_q[1]: p_sp = st.selectbox("비교", p_prev_opts, index=p_prev_opts.index(st.session_state['p_prev']), key="p_prev", label_visibility="collapsed")
         if is_cp:
             with cols_q[2]: p_cdt = st.date_input("비교일", value=st.session_state['p_custom_prev_dt'], min_value=p_min_d, max_value=p_max_d, key="p_custom_prev_dt", label_visibility="collapsed")
@@ -1823,7 +1820,12 @@ if st.session_state.get('active_main_screen') == "PROD":
         f_prev = _flt(src_active, ps_d, pe_d)
         f_curr = _flt(src_active, cs_d, ce_d)
 
-        # 10대 품목 드릴다운 네비게이션
+        # 10대 품목 선택 탭 (더 선명하고 잘 보이게 박스형 강조)
+        st.markdown(
+            "<div style='background:#eff6ff;border:2px solid #2563eb;border-radius:8px;padding:8px 12px;margin-top:8px;margin-bottom:4px;'>"
+            "<span style='font-size:14px;font-weight:900;color:#1e3a8a;'>🛋️ 10대 품목 선택 (클릭 시 하위 품목·규격 드릴다운)</span></div>",
+            unsafe_allow_html=True
+        )
         st.radio("10대 품목", ['🏠 전체 10대 품목'] + PROD_CAT1_10, horizontal=True, key="p_drill_c1", on_change=lambda: st.session_state.update({'p_drill_c2':'전체','p_drill_c3':'전체'}), label_visibility="collapsed")
         dc1, dc2, dc3 = st.session_state['p_drill_c1'], st.session_state['p_drill_c2'], st.session_state['p_drill_c3']
 
@@ -1888,12 +1890,15 @@ if st.session_state.get('active_main_screen') == "PROD":
 
         ap, ac = _ag_prod(sp_df), _ag_prod(sc_df)
         keys_show = PROD_CAT1_10 if dc1 == '🏠 전체 10대 품목' else sorted(list(set(ac.index)|set(ap.index)), key=lambda k: (ac.loc[k,'v'] if k in ac.index else 0.0), reverse=True)
-        sh_lbl = "전체 합계 대비" if dc1 == '🏠 전체 10대 품목' else f"[{dc1}] 전체 대비"
+        sh_lbl = "10대 품목 전체 대비" if dc1 == '🏠 전체 10대 품목' else f"[{dc1}] 전체 대비"
+
+        # 10대 품목 합산 액 (VDT 대조용)
+        tot10_curr_v = float(f_curr['val_k'].sum()) if not f_curr.empty else 0.0
+        tot10_curr_q = float(f_curr['qty_cnt'].sum()) if not f_curr.empty else 0.0
+        tot10_prev_v = float(f_prev['val_k'].sum()) if not f_prev.empty else 0.0
+        tot10_prev_q = float(f_prev['qty_cnt'].sum()) if not f_prev.empty else 0.0
 
         rows_p = []
-        tot_cq_all = float(sc_df['qty_cnt'].sum()) if not sc_df.empty else 0.0
-        tot_pq_all = float(sp_df['qty_cnt'].sum()) if not sp_df.empty else 0.0
-
         for k in keys_show:
             pq, pv_v = (float(ap.loc[k,'q']), float(ap.loc[k,'v'])) if k in ap.index else (0.0, 0.0)
             cq, cst, cv_v = (float(ac.loc[k,'q']), int(ac.loc[k,'st']), float(ac.loc[k,'v'])) if k in ac.index else (0.0, 0, 0.0)
@@ -1902,27 +1907,38 @@ if st.session_state.get('active_main_screen') == "PROD":
             cu = (cv_v/(cq*10.0)) if cq>0 else ((cv_v/(cst*10.0)) if cst>0 else 0.0)
             p_sh = (pv_v/den_p*100.0) if den_p>0 else 0.0
             c_sh = (cv_v/den_c*100.0) if den_c>0 else 0.0
-            q_sh = (cq/tot_cq_all*100.0) if (tot_cq_all>0 and not ao_flag) else 0.0
+            diff_v = cv_v - pv_v
+            diff_pct = f" ({diff_v/abs(pv_v)*100:+.0f}%)" if pv_v != 0 else ""
+            diff_tag = f"+{diff_v:,.0f}{diff_pct} ▲" if diff_v > 0.05 else (f"{diff_v:,.0f}{diff_pct} ▼" if diff_v < -0.05 else "-")
 
             rows_p.append({
                 'item': k, 'amt_only': ao_flag,
                 'pq': pq, 'pv': pv_v, 'psh': p_sh,
-                'cq': cq, 'cv': cv_v, 'csh': c_sh, 'qsh': q_sh, 'cu': cu
+                'cq': cq, 'cv': cv_v, 'csh': c_sh, 'cu': cu,
+                'diff_v': diff_v, 'diff_tag': diff_tag
             })
         dp_tbl = pd.DataFrame(rows_p)
 
-        # 4번 요청 반영: 자녀방 책상 선택 시 쿠폰 4종 & 현장별 중복/책상 개수 불일치 요약 박스 표시
+        # 10대 품목 합산 액 상단 배너 (VDT 계약/매출과 바로 대조 가능)
+        mode_kr = "매출(AB)" if is_sales_mode else "계약(AC)"
+        tot10_diff = tot10_curr_v - tot10_prev_v
+        tot10_diff_s = f"+{tot10_diff:,.0f} ({tot10_diff/abs(tot10_prev_v)*100:+.0f}%) ▲" if (tot10_prev_v != 0 and tot10_diff > 0.05) else (f"{tot10_diff:,.0f} ({tot10_diff/abs(tot10_prev_v)*100:+.0f}%) ▼" if (tot10_prev_v != 0 and tot10_diff < -0.05) else "-")
+        st.markdown(
+            f"<div style='background:#0f172a;color:white;padding:11px 16px;border-radius:8px;margin:8px 0 10px 0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;'>"
+            f"<div style='font-size:14.5px;font-weight:900;'>📊 10대 품목 합산 {mode_kr}: <span style='color:#fde047;font-size:16px;'>{tot10_curr_v:,.0f}</span> <span style='font-size:12px;color:#cbd5e1;'>({tot10_curr_v/100000:.2f}억 · {tot10_curr_q:,.0f}개)</span></div>"
+            f"<div style='font-size:13.5px;font-weight:800;'>⬅️ 비교({p_disp}): <span style='color:#93c5fd;'>{tot10_prev_v:,.0f}</span> ({tot10_prev_q:,.0f}개) &nbsp;|&nbsp; 증감: <span style='color:#fca5a5;'>{tot10_diff_s}</span></div></div>",
+            unsafe_allow_html=True
+        )
+
+        # 자녀방 쿠폰 4종 & 현장별 중복/책상 개수 불일치 요약 박스
         if dc1 == '자녀방' and not is_sales_mode:
             kd_cp_df = f_curr[(f_curr['cat1']=='자녀방') & (f_curr['coupon_tag']!='')].copy()
             if not kd_cp_df.empty:
                 cp_cards = []
                 for c_tag in ['조인할인', '책상-의자할인', '집중팩-의자할인', '단품추가할인']:
                     sub_c = kd_cp_df[kd_cp_df['coupon_tag'] == c_tag]
-                    n_sites = sub_c['site_no'].nunique()
-                    n_desks = float(sub_c['qty_cnt'].sum())
-                    cp_cards.append(f"<b>{c_tag}</b>: {n_sites}건 (책상 {n_desks:,.0f}개)")
+                    cp_cards.append(f"<b>{c_tag}</b>: {sub_c['site_no'].nunique()}건 (책상 {float(sub_c['qty_cnt'].sum()):,.0f}개)")
 
-                # 현장별 쿠폰 중복 및 쿠폰 건수 != 책상 개수 케이스 탐지
                 site_notes = []
                 for sno, sgrp in kd_cp_df.groupby('site_no'):
                     t_counts = sgrp['coupon_tag'].value_counts().to_dict()
@@ -1932,25 +1948,21 @@ if st.session_state.get('active_main_screen') == "PROD":
                         detail_s = ", ".join([f"{kn} {kv}건" for kn, kv in t_counts.items()])
                         site_notes.append(f"현장 {sno}: {detail_s} / 책상 {d_qty:,.0f}개")
 
-                warn_html = ""
-                if site_notes:
-                    warn_html = "<div style='margin-top:6px; font-size:12px; color:#9a3412; font-weight:800;'>⚠️ 현장별 적용 내역(중복·개수 차이): " + " | ".join(site_notes[:8]) + "</div>"
-
+                warn_html = "<div style='margin-top:6px;font-size:12.5px;color:#9a3412;font-weight:800;'>⚠️ 현장별 쿠폰·책상 개수 상세: " + " | ".join(site_notes[:8]) + "</div>" if site_notes else ""
                 st.markdown(
-                    f"<div style='background:#fff7ed; border:1.5px solid #fb923c; border-radius:8px; padding:10px 14px; margin:6px 0 10px 0;'>"
-                    f"<div style='font-size:13px; font-weight:900; color:#9a3412;'>🎟️ 자녀방 쿠폰 적용 현황 (중복·개수 구분)</div>"
-                    f"<div style='font-size:12.5px; color:#1e293b; margin-top:4px;'>" + " &nbsp;·&nbsp; ".join(cp_cards) + "</div>"
+                    f"<div style='background:#fff7ed;border:1.5px solid #fb923c;border-radius:8px;padding:10px 14px;margin:6px 0 10px 0;'>"
+                    f"<div style='font-size:13.5px;font-weight:900;color:#9a3412;'>🎟️ 자녀방 쿠폰 4종 적용 현황 (중복·책상 개수 구분)</div>"
+                    f"<div style='font-size:13px;color:#1e293b;margin-top:4px;'>" + " &nbsp;·&nbsp; ".join(cp_cards) + "</div>"
                     f"{warn_html}</div>",
                     unsafe_allow_html=True
                 )
 
-        # 2번 요청 반영: 하단 비교 영역에서 계약 / 매출 탭 분리 (기본 계약 먼저 노출)
+        # 하단 계약 / 매출 전환 탭 (계약이 먼저 보이도록 기본 설정)
         bot_tab_sel = st.radio("하단 비교 탭", ["📝 계약", "💰 매출"], horizontal=True, key="p_bot_tab", label_visibility="collapsed")
         show_c_only = bot_tab_sel.startswith("📝 계약")
 
         if not dp_tbl.empty and (dp_tbl['cv'].sum() != 0 or dp_tbl['pv'].sum() != 0):
             plot_p = dp_tbl.head(10).iloc[::-1]
-            # 3번 요청 반영: 비교 막대와 조회 막대를 수평 바 차트로 선명히 대비시키고, 상단 '천' 표기로 '천' 글자 제거
             fig_p = go.Figure()
             mx_v = max(plot_p['pv'].max(), plot_p['cv'].max(), 1.0)
             mn_v = min(plot_p['pv'].min(), plot_p['cv'].min(), 0.0)
@@ -1963,31 +1975,31 @@ if st.session_state.get('active_main_screen') == "PROD":
                 marker_color='#cbd5e1',
                 text=[f"{v:,.0f} ({sh:.1f}%·{'-' if ao else f'{q:,.0f}개'})" if v != 0 else "" for v, sh, q, ao in zip(plot_p['pv'], plot_p['psh'], plot_p['pq'], plot_p['amt_only'])],
                 textposition='outside', cliponaxis=False,
-                textfont=dict(size=12, color='#475569')
+                textfont=dict(size=12.5, color='#475569')
             ))
+            # 기준(조회) 막대에 금액 · 비중 · 개수 + 비교 대비 증감 표시
             fig_p.add_trace(go.Bar(
                 name=f"조회 ({p_sc})",
                 y=[f"<b>{x}</b>" for x in plot_p['item']],
                 x=plot_p['cv'],
                 orientation='h',
                 marker_color='#2563eb' if show_c_only else '#059669',
-                text=[f"<b>{v:,.0f} ({sh:.1f}%·{'-' if ao else f'{q:,.0f}개'})</b>" if v != 0 else "0" for v, sh, q, ao in zip(plot_p['cv'], plot_p['csh'], plot_p['cq'], plot_p['amt_only'])],
+                text=[f"<b>{v:,.0f} ({sh:.1f}%·{'-' if ao else f'{q:,.0f}개'}) [{dtg}]</b>" if v != 0 else "0" for v, sh, q, ao, dtg in zip(plot_p['cv'], plot_p['csh'], plot_p['cq'], plot_p['amt_only'], plot_p['diff_tag'])],
                 textposition='outside', cliponaxis=False,
-                textfont=dict(size=12.5, color='#1e3a8a' if show_c_only else '#065f46')
+                textfont=dict(size=13, color='#0f172a')
             ))
             fig_p.update_layout(
-                title=dict(text=f"<b>{bot_tab_sel} 비교 — {pvt} ({sh_lbl} · 단위: 천원)</b>", font=dict(size=14, color='#0f172a')),
+                title=dict(text=f"<b>{bot_tab_sel} 비교 — {pvt} ({sh_lbl} · 단위: 천원)</b>", font=dict(size=15, color='#0f172a')),
                 barmode='group', bargap=0.22, bargroupgap=0.08,
-                height=max(380, 110 + len(plot_p)*44),
-                margin=dict(l=15, r=190, t=52, b=25),
+                height=max(420, 120 + len(plot_p)*48),
+                margin=dict(l=15, r=245, t=54, b=28),
                 plot_bgcolor='white',
-                legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1, font=dict(size=12)),
-                xaxis=dict(range=[mn_v * 1.2 if mn_v < 0 else 0, mx_v * 1.52], gridcolor='#f1f5f9'),
-                yaxis=dict(tickfont=dict(size=12.5, color='#0f172a'))
+                legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1, font=dict(size=12.5)),
+                xaxis=dict(range=[mn_v * 1.2 if mn_v < 0 else 0, mx_v * 1.62], gridcolor='#f1f5f9', tickfont=dict(size=12)),
+                yaxis=dict(tickfont=dict(size=13.5, color='#0f172a'))
             )
             st.plotly_chart(fig_p, use_container_width=True)
 
-            # 4번 요청 반영: 비교지표와 조회지표 모두 금액 · 비중(%) · 개수(개) 표시, '천' 글자 제거
             def _dfm_p(a, b):
                 d = a - b
                 if abs(d) < 0.05: return "<span class='wow-same'>-</span>"
@@ -1999,7 +2011,7 @@ if st.session_state.get('active_main_screen') == "PROD":
                 f"<tr style='background:#0f172a;color:white;'><th rowspan='2' style='width:22%;border-right:2px solid #94a3b8;'>품목 / 모델<br><span style='font-size:11px;color:#fde047;'>({sh_lbl} · 단위: 천원)</span></th>",
                 f"<th colspan='3' style='background:#475569;border-right:2px solid #94a3b8;'>⬅️ 비교 ({p_disp})</th>",
                 f"<th colspan='3' style='background:{'#1e3a8a' if show_c_only else '#065f46'};border-right:2px solid #94a3b8;'>➡️ 조회 ({p_sc})</th>",
-                "<th colspan='3' style='background:#334155;'>📊 증감 및 효율</th></tr>",
+                "<th colspan='3' style='background:#334155;'>📊 증감 및 객단가</th></tr>",
                 "<tr>",
                 "<th class='sub-th'>개수</th><th class='sub-th'>금액</th><th class='sub-th' style='border-right:2px solid #94a3b8;'>비중</th>",
                 "<th class='sub-th'>개수</th><th class='sub-th'>금액</th><th class='sub-th' style='border-right:2px solid #94a3b8;'>비중</th>",
@@ -2008,9 +2020,9 @@ if st.session_state.get('active_main_screen') == "PROD":
             ]
             for _, r in dp_tbl.iterrows():
                 pq_s = "-" if r['amt_only'] else f"<b>{r['pq']:,.0f}개</b>"
-                cq_s = "-" if r['amt_only'] else f"<span style='color:#1d4ed8;font-weight:900;font-size:13.5px;'>{r['cq']:,.0f}개</span>"
+                cq_s = "-" if r['amt_only'] else f"<span style='color:#1d4ed8;font-weight:900;font-size:14px;'>{r['cq']:,.0f}개</span>"
                 qdiff_s = "-" if r['amt_only'] else f"{r['cq']-r['pq']:+,.0f}개"
-                u_s = "-" if r['amt_only'] else f"<b>{r['cu']:,.0f}만</b>"
+                u_s = "-" if r['amt_only'] else f"<b style='color:#0f172a;font-size:13.5px;'>{r['cu']:,.0f}만</b>"
                 th.append(
                     "<tr>"
                     f"<td style='text-align:left;padding-left:10px;font-weight:900;color:#0f172a;border-right:2px solid #94a3b8;'>{r['item']}</td>"
@@ -2018,8 +2030,8 @@ if st.session_state.get('active_main_screen') == "PROD":
                     f"<td class='sub-td' style='text-align:right;padding-right:6px;'>{r['pv']:,.0f}</td>"
                     f"<td class='sub-td' style='text-align:center;border-right:2px solid #94a3b8;'><b>{r['psh']:.1f}%</b></td>"
                     f"<td style='text-align:center;'>{cq_s}</td>"
-                    f"<td style='text-align:right;padding-right:6px;font-weight:900;color:#0f172a;font-size:13.5px;'>{r['cv']:,.0f}</td>"
-                    f"<td style='text-align:center;border-right:2px solid #94a3b8;'><span style='color:#dc2626;font-weight:900;font-size:13.5px;'>{r['csh']:.1f}%</span></td>"
+                    f"<td style='text-align:right;padding-right:6px;font-weight:900;color:#0f172a;font-size:14px;'>{r['cv']:,.0f}</td>"
+                    f"<td style='text-align:center;border-right:2px solid #94a3b8;'><span style='color:#dc2626;font-weight:900;font-size:14px;'>{r['csh']:.1f}%</span></td>"
                     f"<td style='text-align:center;background:#fef2f2;'>{_dfm_p(r['cv'], r['pv'])}</td>"
                     f"<td style='text-align:center;font-weight:800;'>{qdiff_s}</td>"
                     f"<td style='text-align:center;'>{u_s}</td>"
@@ -2029,4 +2041,3 @@ if st.session_state.get('active_main_screen') == "PROD":
             st.markdown("".join(th), unsafe_allow_html=True)
         else:
             st.warning("선택하신 조건에 해당하는 상품 실적이 없습니다.")
-            
