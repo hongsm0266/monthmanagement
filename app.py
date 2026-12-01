@@ -2019,5 +2019,14 @@ if st.session_state.get('active_main_screen') == "PROD":
                     f"<td class='sub-td' style='text-align:center;border-right:2px solid #94a3b8;'><b>{r['psh']:.1f}%</b></td>"
                     f"<td style='text-align:center;'>{cq_s}</td>"
                     f"<td style='text-align:right;padding-right:6px;font-weight:900;color:#0f172a;font-size:13.5px;'>{r['cv']:,.0f}</td>"
-                    f"<td style='text-align:center;border-right:2px solid #94a3b8;'><span style='color:#dc2626;font-weight:9
+                    f"<td style='text-align:center;border-right:2px solid #94a3b8;'><span style='color:#dc2626;font-weight:900;font-size:13.5px;'>{r['csh']:.1f}%</span></td>"
+                    f"<td style='text-align:center;background:#fef2f2;'>{_dfm_p(r['cv'], r['pv'])}</td>"
+                    f"<td style='text-align:center;font-weight:800;'>{qdiff_s}</td>"
+                    f"<td style='text-align:center;'>{u_s}</td>"
+                    "</tr>"
+                )
+            th.append("</tbody></table></div>")
+            st.markdown("".join(th), unsafe_allow_html=True)
+        else:
+            st.warning("선택하신 조건에 해당하는 상품 실적이 없습니다.")
             
