@@ -24,7 +24,7 @@ default_states = {
     't_avg': False, 't_wd': False, 't_we': False, 't_walk': False, 't_move': False,
     't_est': False, 't_cnt': False, 't_rate': False, 't_unit': False, 
     't_onl': False, 't_can': False, 'show_comparison': False,
-    'wow_prev': '전월동일누적분', 'wow_curr': ''
+    'wow_prev': '전월동일누적분', 'wow_curr': '', 'custom_prev_date': None
 }
 for key, value in default_states.items():
     if key not in st.session_state:
@@ -76,9 +76,9 @@ css_styles = [
     "h1 { font-size: 16px !important; color: white !important; display:flex; align-items:center; }",
     "h4 { font-size: 14px !important; color: #1e293b !important; }",
     ".wow-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }",
-    ".wow-table th { background-color: #1e293b; color: white; padding: 6px 3px; text-align: center; border: 1px solid #334155; font-weight: 900; font-size: 12px; line-height: 1.25; word-break: keep-all; }",
-    ".wow-table th.sub-th { background-color: #334155; color: #e2e8f0; font-size: 11px; font-weight: 700; padding: 6px 2px; }",
-    ".wow-table td { padding: 7px 3px; text-align: right; border: 1px solid #cbd5e1; background-color: white; font-size: 13px; font-weight: 700; letter-spacing: -0.3px; word-break: keep-all; }",
+    ".wow-table thead th { position: static !important; height: auto !important; vertical-align: middle !important; background-color: #1e293b; color: white; padding: 8px 4px !important; text-align: center; border: 1px solid #334155; font-weight: 900; font-size: 12px; line-height: 1.35 !important; word-break: keep-all; }",
+    ".wow-table thead th.sub-th { background-color: #334155 !important; color: #e2e8f0 !important; font-size: 11px !important; font-weight: 700 !important; padding: 5px 2px !important; }",
+    ".wow-table td { padding: 7px 3px; text-align: right; border: 1px solid #cbd5e1; background-color: white; font-size: 13px; font-weight: 700; letter-spacing: -0.3px; word-break: keep-all; vertical-align: middle; }",
     ".wow-table td.sub-td { font-size: 11.5px; background-color: #f8fafc; color: #334155; }",
     ".wow-up { color: #dc2626; font-weight: 900; }",
     ".wow-down { color: #2563eb; font-weight: 900; }",
@@ -206,6 +206,7 @@ for row in all_daily_data:
 
 available_dates = sorted(list(available_dates_set))
 max_date_in_sheet = available_dates[-1] if available_dates else current_date.date()
+min_date_in_sheet = available_dates[0] if available_dates else None
 
 is_weekly_selected = "▪️" in str(st.session_state.get('wow_curr', ''))
 
@@ -215,7 +216,7 @@ with c_cal2:
     selected_date = st.date_input(
         "기준일", 
         value=max_date_in_sheet, 
-        min_value=available_dates[0] if available_dates else None, 
+        min_value=min_date_in_sheet, 
         max_value=current_date.date(), 
         disabled=is_weekly_selected, 
         label_visibility="collapsed"
@@ -223,19 +224,34 @@ with c_cal2:
     if is_weekly_selected:
         st.markdown("<div style='font-size:11px; color:#ef4444; margin-top:2px; font-weight:bold;'>🔒 주간 실적 조회 중 (달력 잠김)</div>", unsafe_allow_html=True)
 
+# 비교 기준일 직접 선택 시 기본값 세팅 (전월 동일일자 기준)
+default_custom_prev = get_prev_month_date(selected_date, 1)
+if min_date_in_sheet and default_custom_prev < min_date_in_sheet:
+    default_custom_prev = min_date_in_sheet
+if default_custom_prev > current_date.date():
+    default_custom_prev = current_date.date()
+
+if st.session_state.get('custom_prev_date') is None:
+    st.session_state['custom_prev_date'] = default_custom_prev
+
 curr_mtd_label = f"[{selected_date.month}/{selected_date.day}일]당월누적"
 prev1_mtd_label = "전월동일누적분"
 prev2_mtd_label = "전전월동일누적분"
 prevy_mtd_label = "전년동일누적분"
-mtd_labels = [curr_mtd_label, prev1_mtd_label, prev2_mtd_label, prevy_mtd_label]
+custom_mtd_opt_label = "📅 날짜 직접 선택 (해당월 누적)"
+
+mtd_labels = [curr_mtd_label, prev1_mtd_label, prev2_mtd_label, prevy_mtd_label, custom_mtd_opt_label]
+curr_mtd_options = [curr_mtd_label, prev1_mtd_label, prev2_mtd_label, prevy_mtd_label]
 
 all_normal_options = list(reversed(trend_labels))
-curr_options = mtd_labels + all_normal_options
+curr_options = curr_mtd_options + all_normal_options
 
 if not st.session_state.get('wow_curr') or str(st.session_state.get('wow_curr')).endswith("당월누적"):
     st.session_state['wow_curr'] = curr_mtd_label
 
-def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
+custom_prev_dt_val = st.session_state['custom_prev_date']
+
+def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels, custom_prev_dt):
     hc_to_dealer_master, hc_info_dict, dealer_sales_sum = {}, {}, {}
     for row in all_targets[15:]:
         if len(row) > 17:
@@ -652,8 +668,11 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
     except: t_prev_y = datetime(eff_selected_date.year - 1, eff_selected_date.month, eff_selected_date.day - 1).date()
     
     mtd_target_dates = {
-        mtd_labels[0]: t_mtd, mtd_labels[1]: t_prev1,
-        mtd_labels[2]: t_prev2, mtd_labels[3]: t_prev_y
+        mtd_labels[0]: t_mtd,
+        mtd_labels[1]: t_prev1,
+        mtd_labels[2]: t_prev2,
+        mtd_labels[3]: t_prev_y,
+        mtd_labels[4]: custom_prev_dt
     }
     
     for hc in existing_hcs:
@@ -910,7 +929,9 @@ def process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels):
 
 if all_daily_data:
     (df_raw, date_headers, hc_to_dealer_master, rdm, rdw, 
-     week_keys_list, trend_pack, CURRENT_TABLE_WEEK, month_labels, eff_selected_date) = process_vdt_data(all_targets, all_daily_data, selected_date, mtd_labels)
+     week_keys_list, trend_pack, CURRENT_TABLE_WEEK, month_labels, eff_selected_date) = process_vdt_data(
+         all_targets, all_daily_data, selected_date, mtd_labels, custom_prev_dt_val
+     )
 
     def calc_subtotals(df, rdm, rdw):
         if df.empty: return df
@@ -979,11 +1000,13 @@ if all_daily_data:
         def sync_curr_from_org(): st.session_state['wow_curr'] = st.session_state['wow_curr_org']
         def sync_prev_from_hc(): st.session_state['wow_prev'] = st.session_state['wow_prev_hc']
         def sync_curr_from_hc(): st.session_state['wow_curr'] = st.session_state['wow_curr_hc']
+        def sync_custom_dt_from_org(): st.session_state['custom_prev_date'] = st.session_state['custom_prev_dt_org']
+        def sync_custom_dt_from_hc(): st.session_state['custom_prev_date'] = st.session_state['custom_prev_dt_hc']
 
         def btn_type(t): return "primary" if st.session_state.get('view_target') == t else "secondary"
 
         def short_period_name(lbl):
-            s = str(lbl).replace("▪️", "").replace("📊", "").replace("🌟", "").strip()
+            s = str(lbl).replace("▪️", "").replace("📊", "").replace("🌟", "").replace("📅", "").strip()
             if "(" in s:
                 s = s.split("(")[0].strip()
             return s
@@ -994,8 +1017,9 @@ if all_daily_data:
             st.session_state['wow_curr'] = curr_options[0]
         sel_curr = st.session_state['wow_curr']
 
-        if sel_curr == curr_mtd_label:
-            prev_options = [prev1_mtd_label, prev2_mtd_label, prevy_mtd_label]
+        # 당월/전월 등 누적 비교 모드일 때 '전월동일누적분' 기본 유지 + '📅 날짜 직접 선택' 활성화
+        if sel_curr in curr_mtd_options:
+            prev_options = [prev1_mtd_label, prev2_mtd_label, prevy_mtd_label, custom_mtd_opt_label]
         else:
             prev_options = all_normal_options
 
@@ -1007,8 +1031,11 @@ if all_daily_data:
         st.session_state['wow_curr_hc'] = sel_curr
         st.session_state['wow_prev_org'] = sel_prev
         st.session_state['wow_prev_hc'] = sel_prev
+        st.session_state['custom_prev_dt_org'] = st.session_state['custom_prev_date']
+        st.session_state['custom_prev_dt_hc'] = st.session_state['custom_prev_date']
 
         vt = st.session_state['view_target']
+        is_custom_prev_active = (sel_prev == custom_mtd_opt_label)
 
         tab_org, tab_hc = st.tabs(["🏢 조직별 비교 (전체·상권·대리점)", "👤 인원별 비교 (영업사원)"])
 
@@ -1040,15 +1067,29 @@ if all_daily_data:
             with c_o[11]: 
                 st.button("여수" if vt != "여수 대리점" else "✅ 여수", key="btn_org_ys", type=btn_type("여수 대리점"), on_click=set_view, args=("여수 대리점",), use_container_width=True)
 
-            oc1, oc2, oc3 = st.columns([2.2, 4.9, 4.9])
-            with oc1:
-                st.markdown("<div style='text-align:center; padding-top:28px; font-weight:900; color:#1e293b; font-size:14px;'>📅 기간 비교 선택 ➡️</div>", unsafe_allow_html=True)
-            with oc2:
-                st.markdown("<div style='font-size:14px; font-weight:900; color:#64748b; margin-bottom:4px;'>⬅️ (비교 대상)</div>", unsafe_allow_html=True)
-                st.selectbox("비교 기준(조직)", options=prev_options, index=prev_options.index(sel_prev), key="wow_prev_org", on_change=sync_prev_from_org, label_visibility="collapsed")
-            with oc3:
-                st.markdown("<div style='font-size:14px; font-weight:900; color:#dc2626; margin-bottom:4px;'>➡️ (조회 기준)</div>", unsafe_allow_html=True)
-                st.selectbox("조회 기준(조직)", options=curr_options, index=curr_options.index(sel_curr), key="wow_curr_org", on_change=sync_curr_from_org, label_visibility="collapsed")
+            if is_custom_prev_active:
+                oc1, oc2, oc2_sub, oc3 = st.columns([2.2, 3.1, 1.8, 4.9])
+                with oc1:
+                    st.markdown("<div style='text-align:center; padding-top:28px; font-weight:900; color:#1e293b; font-size:14px;'>📅 기간 비교 선택 ➡️</div>", unsafe_allow_html=True)
+                with oc2:
+                    st.markdown("<div style='font-size:14px; font-weight:900; color:#64748b; margin-bottom:4px;'>⬅️ (비교 대상)</div>", unsafe_allow_html=True)
+                    st.selectbox("비교 기준(조직)", options=prev_options, index=prev_options.index(sel_prev), key="wow_prev_org", on_change=sync_prev_from_org, label_visibility="collapsed")
+                with oc2_sub:
+                    st.markdown("<div style='font-size:13px; font-weight:900; color:#2563eb; margin-bottom:4px;'>📌 비교 기준일 지정</div>", unsafe_allow_html=True)
+                    st.date_input("비교 날짜 지정(조직)", min_value=min_date_in_sheet, max_value=current_date.date(), key="custom_prev_dt_org", on_change=sync_custom_dt_from_org, label_visibility="collapsed")
+                with oc3:
+                    st.markdown("<div style='font-size:14px; font-weight:900; color:#dc2626; margin-bottom:4px;'>➡️ (조회 기준)</div>", unsafe_allow_html=True)
+                    st.selectbox("조회 기준(조직)", options=curr_options, index=curr_options.index(sel_curr), key="wow_curr_org", on_change=sync_curr_from_org, label_visibility="collapsed")
+            else:
+                oc1, oc2, oc3 = st.columns([2.2, 4.9, 4.9])
+                with oc1:
+                    st.markdown("<div style='text-align:center; padding-top:28px; font-weight:900; color:#1e293b; font-size:14px;'>📅 기간 비교 선택 ➡️</div>", unsafe_allow_html=True)
+                with oc2:
+                    st.markdown("<div style='font-size:14px; font-weight:900; color:#64748b; margin-bottom:4px;'>⬅️ (비교 대상)</div>", unsafe_allow_html=True)
+                    st.selectbox("비교 기준(조직)", options=prev_options, index=prev_options.index(sel_prev), key="wow_prev_org", on_change=sync_prev_from_org, label_visibility="collapsed")
+                with oc3:
+                    st.markdown("<div style='font-size:14px; font-weight:900; color:#dc2626; margin-bottom:4px;'>➡️ (조회 기준)</div>", unsafe_allow_html=True)
+                    st.selectbox("조회 기준(조직)", options=curr_options, index=curr_options.index(sel_curr), key="wow_curr_org", on_change=sync_curr_from_org, label_visibility="collapsed")
 
         with tab_hc:
             all_hc_rows = [(r[('기본정보','대리점','대리점')], r[('기본정보','HC명','HC명')]) for _, r in final_df.iterrows() if r[('기본정보','HC명','HC명')] not in ["🌟 총계","합계","상권합계"] and r[('기본정보','HC명','HC명')] not in EXCLUDED_HCS]
@@ -1068,19 +1109,38 @@ if all_daily_data:
                     st.session_state['hc_selector'] = filtered_hl[0]
                 st.selectbox("인원선택", options=filtered_hl, key='hc_selector', on_change=on_hc_select, label_visibility="collapsed")
 
-            hc_b1, hc_b2, hc_b3 = st.columns([2.2, 4.9, 4.9])
-            with hc_b1:
-                st.markdown("<div style='text-align:center; padding-top:28px; font-weight:900; color:#1e293b; font-size:14px;'>📅 기간 비교 선택 ➡️</div>", unsafe_allow_html=True)
-            with hc_b2:
-                st.markdown("<div style='font-size:14px; font-weight:900; color:#64748b; margin-bottom:4px;'>⬅️ (비교 대상)</div>", unsafe_allow_html=True)
-                st.selectbox("비교 기준(인원)", options=prev_options, index=prev_options.index(sel_prev), key="wow_prev_hc", on_change=sync_prev_from_hc, label_visibility="collapsed")
-            with hc_b3:
-                st.markdown("<div style='font-size:14px; font-weight:900; color:#dc2626; margin-bottom:4px;'>➡️ (조회 기준)</div>", unsafe_allow_html=True)
-                st.selectbox("조회 기준(인원)", options=curr_options, index=curr_options.index(sel_curr), key="wow_curr_hc", on_change=sync_curr_from_hc, label_visibility="collapsed")
+            if is_custom_prev_active:
+                hc_b1, hc_b2, hc_b2_sub, hc_b3 = st.columns([2.2, 3.1, 1.8, 4.9])
+                with hc_b1:
+                    st.markdown("<div style='text-align:center; padding-top:28px; font-weight:900; color:#1e293b; font-size:14px;'>📅 기간 비교 선택 ➡️</div>", unsafe_allow_html=True)
+                with hc_b2:
+                    st.markdown("<div style='font-size:14px; font-weight:900; color:#64748b; margin-bottom:4px;'>⬅️ (비교 대상)</div>", unsafe_allow_html=True)
+                    st.selectbox("비교 기준(인원)", options=prev_options, index=prev_options.index(sel_prev), key="wow_prev_hc", on_change=sync_prev_from_hc, label_visibility="collapsed")
+                with hc_b2_sub:
+                    st.markdown("<div style='font-size:13px; font-weight:900; color:#2563eb; margin-bottom:4px;'>📌 비교 기준일 지정</div>", unsafe_allow_html=True)
+                    st.date_input("비교 날짜 지정(인원)", min_value=min_date_in_sheet, max_value=current_date.date(), key="custom_prev_dt_hc", on_change=sync_custom_dt_from_hc, label_visibility="collapsed")
+                with hc_b3:
+                    st.markdown("<div style='font-size:14px; font-weight:900; color:#dc2626; margin-bottom:4px;'>➡️ (조회 기준)</div>", unsafe_allow_html=True)
+                    st.selectbox("조회 기준(인원)", options=curr_options, index=curr_options.index(sel_curr), key="wow_curr_hc", on_change=sync_curr_from_hc, label_visibility="collapsed")
+            else:
+                hc_b1, hc_b2, hc_b3 = st.columns([2.2, 4.9, 4.9])
+                with hc_b1:
+                    st.markdown("<div style='text-align:center; padding-top:28px; font-weight:900; color:#1e293b; font-size:14px;'>📅 기간 비교 선택 ➡️</div>", unsafe_allow_html=True)
+                with hc_b2:
+                    st.markdown("<div style='font-size:14px; font-weight:900; color:#64748b; margin-bottom:4px;'>⬅️ (비교 대상)</div>", unsafe_allow_html=True)
+                    st.selectbox("비교 기준(인원)", options=prev_options, index=prev_options.index(sel_prev), key="wow_prev_hc", on_change=sync_prev_from_hc, label_visibility="collapsed")
+                with hc_b3:
+                    st.markdown("<div style='font-size:14px; font-weight:900; color:#dc2626; margin-bottom:4px;'>➡️ (조회 기준)</div>", unsafe_allow_html=True)
+                    st.selectbox("조회 기준(인원)", options=curr_options, index=curr_options.index(sel_curr), key="wow_curr_hc", on_change=sync_curr_from_hc, label_visibility="collapsed")
 
         vt = st.session_state['view_target']
         sel_prev = st.session_state['wow_prev']
         sel_curr = st.session_state['wow_curr']
+        c_dt_disp = st.session_state['custom_prev_date']
+        if sel_prev == custom_mtd_opt_label:
+            prev_disp_label = f"[{c_dt_disp.month}/{c_dt_disp.day}일]지정누적" if c_dt_disp.year == selected_date.year else f"[{c_dt_disp.year%100}.{c_dt_disp.month}/{c_dt_disp.day}일]지정누적"
+        else:
+            prev_disp_label = str(sel_prev)
         
         def get_period_data(label, hc_or_dlr_key, day_filter=None):
             if label in trend_labels:
@@ -1175,12 +1235,10 @@ if all_daily_data:
         closed_cell = "<td style='text-align:center; color:#94a3b8; background-color:#e2e8f0;'>-</td>"
         closed_sub = "<td class='sub-td' style='text-align:center; color:#94a3b8; background-color:#e2e8f0;'>-</td>"
 
-        # 전월이월 (주간 비교 시 음영 처리)
         disp_pcarry = closed_cell if prev_is_week else td_val(p_carry, bg='#fffbeb')
         disp_tcarry = closed_cell if curr_is_week else td_val(t_carry, is_tgt=True, bg='#fffbeb')
         disp_diff_carry = closed_cell if (curr_is_week or prev_is_week) else td_cell(t_carry, p_carry)
 
-        # 총 매출액 + 서브(워크인, 입주) (주간 비교 시 음영 처리)
         disp_ps = closed_cell if prev_is_week else td_val(ps, border_r="1px dashed #94a3b8")
         disp_psw = closed_sub if prev_is_week else td_val(ps_walk, is_sub=True)
         disp_psm = closed_sub if prev_is_week else td_val(ps_move, is_sub=True)
@@ -1193,7 +1251,6 @@ if all_daily_data:
         disp_diff_sw = closed_sub if (curr_is_week or prev_is_week) else td_cell(ts_walk, ps_walk, is_sub=True)
         disp_diff_sm = closed_sub if (curr_is_week or prev_is_week) else td_cell(ts_move, ps_move, is_sub=True)
 
-        # 온라인매출 (주간 비교 시 음영 처리)
         disp_po = closed_cell if prev_is_week else td_val_str(f"{po:,.0f}{po_pct}")
         disp_to = closed_cell if curr_is_week else td_val_str(f"{to:,.0f}{to_pct}", is_tgt=True)
         disp_diff_o = closed_cell if (curr_is_week or prev_is_week) else td_cell(to, po)
@@ -1211,22 +1268,22 @@ if all_daily_data:
             </colgroup>
             <thead>
                 <tr style="background-color: #1e293b; color: white;">
-                    <th rowspan="2" style="padding: 8px 4px; font-size: 12px; border-right: 2px solid #94a3b8;">선택 대상<br><span style="font-size:11px; color:#fde047;">({CT})</span></th>
-                    <th colspan="3" style="padding: 5px 2px; border-bottom: 1px solid #475569;">💰 총 계약액 (천원)</th>
-                    <th rowspan="2" style="padding: 6px 2px; background-color:#292524; color:#fde68a;">📦 전월이월<br>(천원)</th>
-                    <th colspan="3" style="padding: 5px 2px; border-bottom: 1px solid #475569;">💰 총 매출액 (천원)</th>
-                    <th rowspan="2" style="padding: 6px 2px;">💻 온라인매출<br>(천원)</th>
-                    <th rowspan="2" style="padding: 6px 2px;">📝 견적<br>(건)</th>
-                    <th rowspan="2" style="padding: 6px 2px;">🤝 계약<br>(건)</th>
-                    <th rowspan="2" style="padding: 6px 2px;">📊 계약률<br>(%)</th>
-                    <th rowspan="2" style="padding: 6px 2px;">💸 객단가<br>(만원)</th>
-                    <th rowspan="2" style="padding: 6px 2px;">📉 총 취소액<br>(천원)</th>
+                    <th rowspan="2" style="border-right: 2px solid #94a3b8;">선택 대상<br><span style="font-size:11px; color:#fde047;">({CT})</span></th>
+                    <th colspan="3" style="border-bottom: 1px solid #475569;">💰 총 계약액 (천원)</th>
+                    <th rowspan="2" style="background-color:#292524; color:#fde68a;">📦 전월이월<br>(천원)</th>
+                    <th colspan="3" style="border-bottom: 1px solid #475569;">💰 총 매출액 (천원)</th>
+                    <th rowspan="2">💻 온라인매출<br>(천원)</th>
+                    <th rowspan="2">📝 견적<br>(건)</th>
+                    <th rowspan="2">🤝 계약<br>(건)</th>
+                    <th rowspan="2">📊 계약률<br>(%)</th>
+                    <th rowspan="2">💸 객단가<br>(만원)</th>
+                    <th rowspan="2">📉 총 취소액<br>(천원)</th>
                 </tr>
                 <tr>
-                    <th style="padding: 4px 2px; font-size:11.5px; border-right:1px dashed #64748b;">합계</th>
+                    <th style="font-size:11.5px; border-right:1px dashed #64748b; padding:4px 2px !important;">합계</th>
                     <th class="sub-th">└ 워크인</th>
                     <th class="sub-th">└ 입주</th>
-                    <th style="padding: 4px 2px; font-size:11.5px; border-right:1px dashed #64748b;">합계</th>
+                    <th style="font-size:11.5px; border-right:1px dashed #64748b; padding:4px 2px !important;">합계</th>
                     <th class="sub-th">└ 워크인</th>
                     <th class="sub-th">└ 입주</th>
                 </tr>
@@ -1257,7 +1314,7 @@ if all_daily_data:
         </table>
         '''
         
-        html_wow = html_wow.replace("{CT}", ct).replace("{SEL_PREV}", str(sel_prev)).replace("{SEL_CURR}", str(sel_curr))
+        html_wow = html_wow.replace("{CT}", ct).replace("{SEL_PREV}", prev_disp_label).replace("{SEL_CURR}", str(sel_curr))
         html_wow = html_wow.replace("{TD_PA}", td_val(pa, border_r="1px dashed #94a3b8")).replace("{TD_PW}", td_val(pw, is_sub=True)).replace("{TD_PM}", td_val(pm, is_sub=True))
         html_wow = html_wow.replace("{DISP_PCARRY}", disp_pcarry)
         html_wow = html_wow.replace("{DISP_PS}", disp_ps).replace("{DISP_PSW}", disp_psw).replace("{DISP_PSM}", disp_psm)
@@ -1287,7 +1344,7 @@ if all_daily_data:
                 if not any(st.session_state[k] for k in metric_toggle_keys):
                     st.session_state['t_amt'] = True
 
-        prev_short = short_period_name(sel_prev)
+        prev_short = short_period_name(prev_disp_label)
         curr_short = short_period_name(sel_curr)
 
         t_c1, t_c2, t_c3 = st.columns([4.7, 4.1, 1.2])
@@ -1495,13 +1552,17 @@ if all_daily_data:
                 ms = [10] * (len(la)-1) + [20]
                 active_y_vals = []
                 
+                pos_move = ['top center' if v <= 0.02 else 'bottom center' for v in y_m]
+                pos_can = ['top left' if v < 0 else 'bottom left' for v in y_can]
+                pos_sales = ['top right' if v <= 0.02 else 'bottom right' for v in y_s]
+                
                 if st.session_state['t_amt']:
                     active_y_vals.extend(y_a)
                     fig.add_trace(go.Scatter(x=la_chart, y=y_a, mode='lines+markers+text', name='계약액', text=[f"<b>{v:.2f}억</b>" for v in y_a], textposition='top center', cliponaxis=False, textfont=dict(size=15, color='black'), line=dict(color='#0f172a', width=4), marker=dict(size=ms, color=['#0f172a'] * (len(la)-1) + ['#dc2626'], line=dict(width=2, color='white'))))
                     draw_comparison('amt', '계약액', y_a, '#e11d48', 'y', x_pos=0.48)
                 if st.session_state['t_sales']:
                     active_y_vals.extend(y_s)
-                    fig.add_trace(go.Scatter(x=la_chart, y=y_s, mode='lines+markers+text', name='당월매출순증분', text=[f"<b>{v:.2f}억</b>" for v in y_s], textposition='bottom right', cliponaxis=False, textfont=dict(size=15, color='#0d9488'), line=dict(color='#14b8a6', width=3), marker=dict(size=ms, line=dict(width=2, color='white'))))
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_s, mode='lines+markers+text', name='당월매출순증분', text=[f"<b>{v:.2f}억</b>" for v in y_s], textposition=pos_sales, cliponaxis=False, textfont=dict(size=15, color='#0d9488'), line=dict(color='#14b8a6', width=3), marker=dict(size=ms, line=dict(width=2, color='white'))))
                     draw_comparison('sales', '당월매출순증분', y_s, '#0d9488', 'y', x_pos=0.54)
                 if st.session_state['t_next']:
                     active_y_vals.extend(y_n)
@@ -1525,7 +1586,7 @@ if all_daily_data:
                     draw_comparison('amt_walk', '워크인', y_wk, '#ea580c', 'y', x_pos=0.38)
                 if st.session_state['t_move']:
                     active_y_vals.extend(y_m)
-                    fig.add_trace(go.Scatter(x=la_chart, y=y_m, mode='lines+markers+text', name='입주', text=ym_txt, textposition='bottom center', cliponaxis=False, textfont=dict(size=14, color='#a855f7'), line=dict(color='#a855f7', width=3, dash='dot'), marker=dict(size=ms, line=dict(width=2, color='white'))))
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_m, mode='lines+markers+text', name='입주', text=ym_txt, textposition=pos_move, cliponaxis=False, textfont=dict(size=14, color='#a855f7'), line=dict(color='#a855f7', width=3, dash='dot'), marker=dict(size=ms, line=dict(width=2, color='white'))))
                     draw_comparison('amt_move', '입주', y_m, '#9333ea', 'y', x_pos=0.62)
                 if st.session_state['t_est']:
                     fig.add_trace(go.Scatter(x=la_chart, y=y_e, mode='lines+markers+text', name='견적건', text=[f"<b>{v:,.0f}건</b>" for v in y_e], textposition='top center', cliponaxis=False, textfont=dict(size=15, color='#4338ca'), line=dict(color='#4338ca', width=3), marker=dict(size=ms, line=dict(width=2, color='white')), yaxis='y2'))
@@ -1541,17 +1602,24 @@ if all_daily_data:
                     draw_comparison('unit', '객단가', y_u, '#db2777', 'y4', x_pos=0.50)
                 if st.session_state['t_can']:
                     active_y_vals.extend(y_can)
-                    fig.add_trace(go.Scatter(x=la_chart, y=y_can, mode='lines+markers+text', name='취소액', text=[f"<b>{v:.2f}억</b>" for v in y_can], textposition='bottom left', cliponaxis=False, textfont=dict(size=14, color='#9f1239'), line=dict(color='#e11d48', width=3, dash='dot'), marker=dict(size=ms, line=dict(width=2, color='white'))))
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_can, mode='lines+markers+text', name='취소액', text=[f"<b>{v:.2f}억</b>" for v in y_can], textposition=pos_can, cliponaxis=False, textfont=dict(size=14, color='#9f1239'), line=dict(color='#e11d48', width=3, dash='dot'), marker=dict(size=ms, line=dict(width=2, color='white'))))
                     draw_comparison('cancel', '취소액', y_can, '#9f1239', 'y', x_pos=0.50)
                 
                 all_y_for_range = active_y_vals + comp_y_extras
-                yaxis_cfg = dict(title="", tickformat=".1f", ticksuffix="억", gridcolor='#f1f5f9')
+                yaxis_cfg = dict(
+                    title="", tickformat=".1f", ticksuffix="억", gridcolor='#f1f5f9',
+                    zeroline=True, zerolinecolor='#cbd5e1', zerolinewidth=1.5
+                )
                 if all_y_for_range:
                     max_y = max(all_y_for_range)
                     min_y = min(all_y_for_range)
+                    span = max(max_y - min_y, max(abs(max_y), 0.5))
                     cext = 1.35 if st.session_state['show_comparison'] else 1.28
-                    y_top = max_y * cext if max_y > 0 else 1.0
-                    y_bot = (min_y * 1.25) if min_y < 0 else (-max(max_y * 0.12, 0.08))
+                    y_top = max_y * cext if max_y > 0 else 0.5
+                    if min_y < 0:
+                        y_bot = min_y - max(span * 0.20, 0.14)
+                    else:
+                        y_bot = -max(span * 0.16, 0.10)
                     yaxis_cfg['range'] = [y_bot, y_top]
                     if max_y > 2.5:
                         yaxis_cfg['dtick'] = 0.5
@@ -1568,10 +1636,10 @@ if all_daily_data:
                     max_c = max(active_cnt_vals)
                     if max_c > 0:
                         cext_c = 1.35 if st.session_state['show_comparison'] else 1.28
-                        yaxis2_cfg['range'] = [-max(max_c * 0.12, 1), max_c * cext_c]
+                        yaxis2_cfg['range'] = [-max(max_c * 0.15, 2), max_c * cext_c]
 
                 fig.update_layout(
-                    height=580, margin=dict(l=35, r=35, t=80, b=45), plot_bgcolor='white', 
+                    height=600, margin=dict(l=35, r=35, t=80, b=60), plot_bgcolor='white', 
                     legend=dict(orientation="h", yanchor="bottom", y=1.04, xanchor="right", x=1), 
                     annotations=list(fig.layout.annotations) + [dict(xref='paper', yref='paper', x=0, y=1.08, xanchor='left', yanchor='bottom', text='<b>금액 (억)</b>', font=dict(size=13, color='#1e3a8a'), showarrow=False)], 
                     yaxis=yaxis_cfg, 
@@ -1579,7 +1647,7 @@ if all_daily_data:
                     yaxis3=dict(overlaying='y', visible=False), 
                     yaxis4=dict(overlaying='y', visible=False)
                 )
-                fig.update_xaxes(showgrid=True, gridcolor='#f1f5f9', tickfont=dict(size=14, color='black'))
+                fig.update_xaxes(showgrid=True, gridcolor='#f1f5f9', tickfont=dict(size=14, color='black'), ticklabelstandoff=14)
                 st.plotly_chart(fig, use_container_width=True)
             else: st.info("👆 위 세부 지표 버튼을 클릭하시면 실시간 꺾은선 그래프가 나타납니다.")
             
