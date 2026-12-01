@@ -2052,11 +2052,11 @@ if st.session_state.get('active_main_screen') == "PROD":
                   return 0.0, 0.0, 0.0
               bed_q_ord = df_src[df_src['is_bed_q_up'].astype(bool)].groupby('order_key')['qty_cnt'].sum()
               matt_q_ord = df_src[df_src['is_matt_q_up'].astype(bool)].groupby('order_key')['qty_cnt'].sum()
-                tot_b_q = float(bed_q_ord.sum())
-                orders_with_mq = set(matt_q_ord[matt_q_ord > 0].index)
-                matched_b_q = float(bed_q_ord[bed_q_ord.index.isin(orders_with_mq)].sum())
-                pct_r = (matched_b_q / tot_b_q * 100.0) if tot_b_q > 0 else 0.0
-                return pct_r, matched_b_q, tot_b_q
+              tot_b_q = float(bed_q_ord.sum())
+              orders_with_mq = set(matt_q_ord[matt_q_ord > 0].index)
+              matched_b_q = float(bed_q_ord[bed_q_ord.index.isin(orders_with_mq)].sum())
+              pct_r = (matched_b_q / tot_b_q * 100.0) if tot_b_q > 0 else 0.0
+              return pct_r, matched_b_q, tot_b_q
 
             c_combo_pct, c_matched_q, c_tot_b_q = _calc_combo_rate(f_curr)
             p_combo_pct, _, _ = _calc_combo_rate(f_prev)
