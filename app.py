@@ -1518,7 +1518,7 @@ if st.session_state.get('active_main_screen') == "PROD":
     if df_prod_cont.empty and df_prod_sales.empty:
         st.info("ℹ️ `상품계약일보` 또는 `상품매출일보` 탭 데이터를 확인해 주세요.")
     else:
-    _, p_raw_values, _ = fetch_sheets()
+        _, p_raw_values, _ = fetch_sheets()
         p_dates = set()
         for r in p_raw_values:
             rh = re.sub(r'\s+', '', "".join([str(c) for c in r[:5]]))
