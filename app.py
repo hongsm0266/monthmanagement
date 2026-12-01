@@ -2046,9 +2046,12 @@ if st.session_state.get('active_main_screen') == "PROD":
         # 8번 요청 반영: 매트리스 탭 진입 시 동일 현장/오더 내 침실침대 Q↑ 이상 대비 매트리스 Q↑ 동시 구매율(%) 계산 및 표시
         if dc1 == '매트리스' and not is_sales_mode:
             def _calc_combo_rate(df_src):
-                if df_src is None or df_src.empty: return 0.0, 0.0, 0.0
-                bed_q_ord = df_src[df_src['is_bed_q_up']].groupby('order_key')['qty_cnt'].sum()
-                matt_q_ord = df_src[df_src['is_matt_q_up']].groupby('order_key')['qty_cnt'].sum()
+              if df_src is None or df_src.empty:
+                  return 0.0, 0.0, 0.0
+              if 'is_bed_q_up' not in df_src.columns or 'is_matt_q_up' not in df_src.columns or 'order_key' not in df_src.columns or 'qty_cnt' not in df_src.columns:
+                  return 0.0, 0.0, 0.0
+              bed_q_ord = df_src[df_src['is_bed_q_up'].astype(bool)].groupby('order_key')['qty_cnt'].sum()
+              matt_q_ord = df_src[df_src['is_matt_q_up'].astype(bool)].groupby('order_key')['qty_cnt'].sum()
                 tot_b_q = float(bed_q_ord.sum())
                 orders_with_mq = set(matt_q_ord[matt_q_ord > 0].index)
                 matched_b_q = float(bed_q_ord[bed_q_ord.index.isin(orders_with_mq)].sum())
