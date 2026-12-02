@@ -1403,24 +1403,16 @@ if st.session_state.get('active_main_screen') == "PROD":
             'is_on_biz', 'is_on_order', 'is_joy_desk', 'is_basic_grp', 'is_sig_grp', 'is_milan_wardrobe'
         ])
 
-    def _find_col31_biz_index(df, uniq_headers):
-        # 1) 31번째 열(0-based index 30)에 '모델 개발조직(상품기획)' 또는 '온라인사업부'가 있는지 최우선 확인
-        if len(uniq_headers) > 30:
-            h30 = re.sub(r'\s+', '', str(uniq_headers[30]))
-            s30 = df.iloc[:, 30].astype(str).str.strip()
-            if '모델개발조직' in h30 or '개발조직' in h30 or s30.str.contains('온라인사업부', na=False).any():
-                return 30
-        # 2) 헤더명에서 '모델 개발조직(상품기획)' / '모델개발조직' / '개발조직' 검색
+    def _find_ae_biz_col_index(df, uniq_headers):
+        # 1) 헤더명에서 '모델 개발조직(상품기획)' / '모델개발조직' / '개발조직' 찾기
         for i, h in enumerate(uniq_headers):
             h_clean = re.sub(r'\s+', '', str(h))
             if '모델개발조직' in h_clean or '개발조직' in h_clean:
                 return i
-        # 3) 전 열에서 '온라인사업부' 포함 열 탐색
-        for i in range(len(uniq_headers)):
-            s_vals = df.iloc[:, i].astype(str).str.strip()
-            if s_vals.str.contains('온라인사업부', na=False).any():
-                return i
-        return 30 if len(uniq_headers) > 30 else (len(uniq_headers) - 1 if len(uniq_headers) > 0 else -1)
+        # 2) AE열(0-based index 30) 확인
+        if len(uniq_headers) > 30:
+            return 30
+        return len(uniq_headers) - 1 if len(uniq_headers) > 0 else -1
 
     def _parse_sap_product_rows(raw_rows, is_sales=False):
         if not raw_rows:
@@ -1518,8 +1510,8 @@ if st.session_state.get('active_main_screen') == "PROD":
         set_mgrp = _col_str_safe(df, '세트 모델그룹명', 25)
         set_mname = _col_str_safe(df, '세트 모델명', 26)
 
-        # 31번째 열(index 30) 기준 '온라인사업부' 행·열 판별 + 현장번호/판매오더번호 포함 여부 체크
-        biz_idx = _find_col31_biz_index(df, uniq_headers)
+        # AE열('모델 개발조직(상품기획)') 기준 '온라인사업부' 행 판별 (공란은 False, 이전 행 전파 없음)
+        biz_idx = _find_ae_biz_col_index(df, uniq_headers)
         if biz_idx >= 0:
             biz_s = df.iloc[:, biz_idx].astype(str).str.strip()
             df['is_on_biz'] = (biz_s == '온라인사업부') | biz_s.str.contains('온라인사업부', na=False)
@@ -1741,7 +1733,7 @@ if st.session_state.get('active_main_screen') == "PROD":
                    'is_on_biz', 'is_on_order', 'is_joy_desk', 'is_basic_grp', 'is_sig_grp', 'is_milan_wardrobe']]
 
     @st.cache_data(ttl=600, show_spinner=False)
-    def fetch_product_bundle():
+    def fetch_product_bundle_v2():
         if not client:
             return _empty_prod_df(), _empty_prod_df()
         sh = safe_api_call(client.open_by_url, SHEET_URL)
@@ -1754,7 +1746,7 @@ if st.session_state.get('active_main_screen') == "PROD":
         return _parse_sap_product_rows(rc, False), _parse_sap_product_rows(rs, True)
 
     with st.spinner("📦 상품계약일보 · 상품매출일보 데이터를 불러오는 중입니다..."):
-        df_pc, df_ps = fetch_product_bundle()
+        df_pc, df_ps = fetch_product_bundle_v2()
 
     if df_pc.empty and df_ps.empty:
         st.info("ℹ️ `상품계약일보` 또는 `상품매출일보` 탭 데이터를 확인해 주세요.")
@@ -2119,6 +2111,10 @@ if st.session_state.get('active_main_screen') == "PROD":
                 on_pq += float(r_op['raw_sq'])
         on_ppct = (on_pv / prev_view_v * 100.0) if prev_view_v > 0 else 0.0
 
+        raw_on_cnt = int(src_active['is_on_biz'].sum()) if (src_active is not None and not src_active.empty and 'is_on_biz' in src_active.columns) else 0
+        raw_on_sum = float(src_active.loc[src_active['is_on_biz'].astype(bool), 'val_k'].sum()) if (raw_on_cnt > 0) else 0.0
+        on_hint = "" if raw_on_cnt > 0 else " <span style='color:#fca5a5;font-size:11.5px;'>(시트 '온라인사업부' 0건)</span>"
+
         view_loc = "전체 9대 품목 총합" if dc1 == '🏠 전체 9대 품목' else f"{dc1}" + (f" > {dc2}" if dc2!='전체' else "") + (f" > {dc3}" if dc3!='전체' else "") + " 총합"
         mode_kr = "매출" if is_sales_mode else "계약"
         v_cmp_s, v_cmp_c = _cmp_str(cur_view_v, prev_view_v)
@@ -2129,10 +2125,10 @@ if st.session_state.get('active_main_screen') == "PROD":
             f"<div style='font-size:14.5px;font-weight:900;'>📦 {view_loc}({mode_kr}): "
             f"<span style='color:#fde047;font-size:16px;'>{cur_view_v:,.0f}</span> "
             f"<span style='color:#93c5fd;font-size:13.5px;'>({cur_view_q:,.0f}개 · 객단가 {cur_view_u:,.0f}만)</span>"
-            f" &nbsp;<span style='background:#1e293b;border:1px solid #38bdf8;color:#7dd3fc;padding:2px 8px;border-radius:6px;font-size:13px;'>ON: {on_v:,.0f} ({on_pct:.1f}% · {on_q:,.0f}개)</span>"
+            f" &nbsp;<span style='background:#1e293b;border:1px solid #38bdf8;color:#7dd3fc;padding:2px 8px;border-radius:6px;font-size:13px;'>ON: {on_v:,.0f} ({on_pct:.1f}% · {on_q:,.0f}개)</span>{on_hint}"
             f" &nbsp;·&nbsp; 비교기준({p_disp}): <span style='color:#e2e8f0;font-weight:900;'>{prev_view_v:,.0f} ({prev_view_q:,.0f}개 · 객단가 {prev_view_u:,.0f}만)</span>"
             f" &nbsp;·&nbsp; <span style='color:{v_cmp_c};font-weight:900;'>{v_cmp_s}</span></div>"
-            f"<div style='font-size:12.5px;color:#cbd5e1;margin-top:3px;'>비교 ON: {on_pv:,.0f} ({on_ppct:.1f}% · {on_pq:,.0f}개) &nbsp;|&nbsp; ON {on_cmp_s}</div></div>",
+            f"<div style='font-size:12.5px;color:#cbd5e1;margin-top:3px;'>비교 ON: {on_pv:,.0f} ({on_ppct:.1f}% · {on_pq:,.0f}개) &nbsp;|&nbsp; ON {on_cmp_s} &nbsp;(시트 전체 ON: {raw_on_sum:,.0f} / {raw_on_cnt}행)</div></div>",
             unsafe_allow_html=True
         )
 
