@@ -1403,24 +1403,14 @@ if st.session_state.get('active_main_screen') == "PROD":
             'is_on_biz', 'is_joy_desk', 'is_basic_grp', 'is_sig_grp', 'is_milan_wardrobe'
         ])
 
-    def _find_online_biz_col_index(df, uniq_headers):
-        # 1) 헤더명에서 '모델 개발조직(상품기획)', '모델개발조직', '개발조직' 찾기
+    def _find_ae_biz_col_index(df, uniq_headers):
         for i, h in enumerate(uniq_headers):
             h_clean = re.sub(r'\s+', '', str(h))
             if '모델개발조직' in h_clean or '개발조직' in h_clean:
                 return i
-        # 2) AE열(인덱스 30), AD열(인덱스 29) 및 뒤쪽 열에서 '온라인사업부' 포함 여부 확인
-        for cand_i in [30, 29, 31, len(uniq_headers) - 1]:
-            if 0 <= cand_i < len(uniq_headers):
-                s_vals = df.iloc[:, cand_i].astype(str).str.strip()
-                if s_vals.str.contains('온라인사업부', na=False).any():
-                    return cand_i
-        # 3) 전 열 스캔 Fallback
-        for i in range(len(uniq_headers)):
-            s_vals = df.iloc[:, i].astype(str).str.strip()
-            if s_vals.str.contains('온라인사업부', na=False).any():
-                return i
-        return min(30, len(uniq_headers) - 1) if len(uniq_headers) > 0 else -1
+        if len(uniq_headers) > 30:
+            return 30
+        return len(uniq_headers) - 1 if len(uniq_headers) > 0 else -1
 
     def _parse_sap_product_rows(raw_rows, is_sales=False):
         if not raw_rows:
@@ -1518,7 +1508,7 @@ if st.session_state.get('active_main_screen') == "PROD":
         set_mgrp = _col_str_safe(df, '세트 모델그룹명', 25)
         set_mname = _col_str_safe(df, '세트 모델명', 26)
 
-        biz_idx = _find_online_biz_col_index(df, uniq_headers)
+        biz_idx = _find_ae_biz_col_index(df, uniq_headers)
         if biz_idx >= 0:
             biz_s = df.iloc[:, biz_idx].astype(str).str.strip()
             df['is_on_biz'] = (biz_s == '온라인사업부') | biz_s.str.contains('온라인사업부', na=False)
@@ -2020,7 +2010,7 @@ if st.session_state.get('active_main_screen') == "PROD":
             d = a - b
             if abs(d) < 0.05:
                 return "비교 -", "#475569"
-            pct_s = f" ({d/abs(b)*100:+.0f}%)" if b != 0 else ""
+            pct_s = f" ({d/abs(b)*100:+.0f}%)" if b > 0 else ""
             if d > 0:
                 return f"비교 +{d:,.0f}{pct_s} ▲", "#dc2626"
             return f"비교 {d:,.0f}{pct_s} ▼", "#2563eb"
@@ -2089,7 +2079,6 @@ if st.session_state.get('active_main_screen') == "PROD":
         rows_p.extend(extra_summary_rows)
         dp_tbl = pd.DataFrame(rows_p)
 
-        # 현재 화면 총합 + AE열 '모델 개발조직(상품기획)' '온라인사업부'('ON') 금액·세트수량·비중 산출
         cur_view_q = float(dp_tbl[~dp_tbl['is_sum_row']]['cq'].sum()) if not dp_tbl.empty else 0.0
         cur_view_v = float(dp_tbl[~dp_tbl['is_sum_row']]['cv'].sum()) if not dp_tbl.empty else 0.0
         cur_view_u = (cur_view_v/(cur_view_q*10.0)) if cur_view_q > 0 else 0.0
@@ -2132,7 +2121,6 @@ if st.session_state.get('active_main_screen') == "PROD":
             unsafe_allow_html=True
         )
 
-        # 소파 진입 시 일반소파/리클라이너 액수 비중 표시
         if dc1 == '소파':
             sf_c = f_curr[f_curr['cat1']=='소파'].copy() if not f_curr.empty else _empty_prod_df()
             sf_p = f_prev[f_prev['cat1']=='소파'].copy() if not f_prev.empty else _empty_prod_df()
@@ -2157,7 +2145,6 @@ if st.session_state.get('active_main_screen') == "PROD":
                 unsafe_allow_html=True
             )
 
-        # 붙박이장 진입 시 시그니처 붙박이장(도어포함) 오더 비중 + 베이직·시그니처·밀란옷장 합산 비중
         if dc1 == '붙박이장' and not is_sales_mode:
             b_curr = f_curr[f_curr['cat1']=='붙박이장'].copy() if not f_curr.empty else _empty_prod_df()
             b_prev = f_prev[f_prev['cat1']=='붙박이장'].copy() if not f_prev.empty else _empty_prod_df()
@@ -2199,7 +2186,6 @@ if st.session_state.get('active_main_screen') == "PROD":
                 unsafe_allow_html=True
             )
 
-        # 매트리스 탭: 동시구매율 앞쪽에 '포시즌 5,6,7 합산 수량·액수' 표시
         if dc1 == '매트리스' and not is_sales_mode:
             m_curr_sub = f_curr[f_curr['cat1']=='매트리스'] if not f_curr.empty else _empty_prod_df()
             fs567_c = m_curr_sub[m_curr_sub['is_fs_567'].astype(bool)] if not m_curr_sub.empty else _empty_prod_df()
@@ -2233,7 +2219,6 @@ if st.session_state.get('active_main_screen') == "PROD":
                 unsafe_allow_html=True
             )
 
-        # 학생방 조이 쿠폰 현황 (주간 비교 시 48주 7개 / 47주 13개 등 배지 강조) + '책상' 선택 시 시리즈별 수량·액수 합계 표시
         if dc1 == '학생방' and not is_sales_mode:
             def _calc_coupon_summary(df_sub):
                 if df_sub is None or df_sub.empty:
@@ -2313,7 +2298,6 @@ if st.session_state.get('active_main_screen') == "PROD":
                 unsafe_allow_html=True
             )
 
-            # 학생방 > 책상 탭 진입 시 각 책상 품목/시리즈별 수량·액수 합계 표시
             if dc2 == '책상':
                 desk_c = f_curr[
                     (f_curr['cat1']=='학생방') &
@@ -2342,7 +2326,7 @@ if st.session_state.get('active_main_screen') == "PROD":
             d = a - b
             if abs(d) < 0.05:
                 return "비교 -", "#475569"
-            pct_s = f" ({d/abs(b)*100:+.0f}%)" if b != 0 else ""
+            pct_s = f" ({d/abs(b)*100:+.0f}%)" if b > 0 else ""
             if d > 0:
                 return f"비교 +{d:,.0f}{pct_s} ▲", "#dc2626"
             return f"비교 {d:,.0f}{pct_s} ▼", "#2563eb"
@@ -2472,7 +2456,7 @@ if st.session_state.get('active_main_screen') == "PROD":
             def _dfm_p(a, b):
                 d = a - b
                 if abs(d) < 0.05: return "<span class='wow-same'>비교 -</span>"
-                pct_s = f" ({d/abs(b)*100:+.0f}%)" if b != 0 else ""
+                pct_s = f" ({d/abs(b)*100:+.0f}%)" if b > 0 else ""
                 if d > 0:
                     return f"<span style='color:#dc2626;font-weight:900;'>비교 +{d:,.0f}{pct_s} <span style='color:#dc2626;'>▲</span></span>"
                 return f"<span style='color:#2563eb;font-weight:900;'>비교 {d:,.0f}{pct_s} <span style='color:#2563eb;'>▼</span></span>"
@@ -2515,3 +2499,4 @@ if st.session_state.get('active_main_screen') == "PROD":
             st.markdown("".join(th), unsafe_allow_html=True)
         else:
             st.warning("선택하신 조건에 해당하는 상품 실적이 없습니다.")
+
