@@ -30,7 +30,7 @@ EXCLUDED_HCS = {"장재형", "강지인", "이민호"}
 st.markdown("""
 <style>
     .block-container {
-        padding-top: 1.1rem;
+        padding-top: 2.6rem;
         padding-bottom: 2.2rem;
         max-width: 100%;
     }
@@ -261,7 +261,6 @@ def _set_prod_mode(mode_code):
 cur_screen = st.session_state["active_main_screen"]
 cur_pmode = st.session_state["p_main_mode_val"]
 
-# 상단 헤더 바
 st.markdown(
     "<div class='top-header-bar'>"
     "<div class='top-header-title'>📊 충청호남팀 VDT / 상품 종합관리</div>"
@@ -270,7 +269,6 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-# 타이틀 바로 아래 전환 스위치 줄 + '상품 종합관리' 선택 시 그 옆에 작은 '계약 / 매출' 스위치
 if cur_screen == "PROD":
     sw_cols = st.columns([2.2, 2.2, 1.0, 1.0, 5.6])
     with sw_cols[0]:
@@ -308,8 +306,6 @@ if cur_screen == "VDT":
             st.session_state["v_target"] = "충청호남팀 전체"
         if "v_metric" not in st.session_state:
             st.session_state["v_metric"] = "계약"
-        if "v_custom_dt" not in st.session_state:
-            st.session_state["v_custom_dt"] = v_max_d
 
         v_c1, v_c2, v_c3, v_c4 = st.columns([2.2, 2.2, 2.4, 5.2])
         with v_c1:
@@ -341,7 +337,7 @@ if cur_screen == "VDT":
         c_tot = float(df_vc[m_col].sum())
         p_tot = float(df_vp[m_col].sum())
         diff_tot = c_tot - p_tot
-        pct_tot = f" ({diff_tot / abs(p_tot) * 100:+.1f}%)" if p_tot != 0 else ""
+        pct_tot = f" ({diff_tot / abs(p_tot) * 100:+.1f}%)" if p_tot > 0 else ""
 
         st.markdown(
             f"<div style='background:#0f172a;color:#ffffff;padding:11px 16px;border-radius:8px;margin:8px 0 10px 0;font-size:14px;font-weight:900;'>"
@@ -473,7 +469,8 @@ if cur_screen == "PROD":
             return _empty_prod_df()
         hdr_idx = -1
         for i, r in enumerate(raw_rows[:15]):
-            if any('계약현장번호' in str(c) for c in r):
+            r_joined = " ".join([str(c) for c in r])
+            if ('계약현장번호' in r_joined) or ('품목군명' in r_joined and '모델 개발조직' in r_joined):
                 hdr_idx = i
                 break
         if hdr_idx == -1 or hdr_idx + 1 >= len(raw_rows):
@@ -786,23 +783,32 @@ if cur_screen == "PROD":
                    'is_on_biz', 'is_on_order', 'is_joy_desk', 'is_basic_grp', 'is_sig_grp', 'is_milan_wardrobe']]
 
     @st.cache_data(ttl=600, show_spinner=False)
-    def fetch_product_bundle_v4():
+    def fetch_product_bundle_v5():
         if not client:
-            return _empty_prod_df(), _empty_prod_df()
+            return _empty_prod_df(), _empty_prod_df(), []
         sh = safe_api_call(client.open_by_url, SHEET_URL)
         ws_objs = safe_api_call(sh.worksheets)
+        ws_titles = [ws.title.strip() for ws in ws_objs]
         ws_map = {ws.title.strip(): ws for ws in ws_objs}
         c_ws = ws_map.get("상품계약일보") or next((w for t, w in ws_map.items() if "상품계약" in t), None)
         s_ws = ws_map.get("상품매출일보") or next((w for t, w in ws_map.items() if "상품매출" in t), None)
         rc = safe_api_call(c_ws.get_all_values) if c_ws else []
         rs = safe_api_call(s_ws.get_all_values) if s_ws else []
-        return _parse_sap_product_rows(rc, False), _parse_sap_product_rows(rs, True)
+        return _parse_sap_product_rows(rc, False), _parse_sap_product_rows(rs, True), ws_titles
 
-    with st.spinner("📦 상품계약일보 · 상품매출일보 데이터를 불러오는 중입니다..."):
-        df_pc, df_ps = fetch_product_bundle_v4()
+    prod_load_err = ""
+    ws_titles_found = []
+    try:
+        with st.spinner("📦 상품계약일보 · 상품매출일보 데이터를 불러오는 중입니다..."):
+            df_pc, df_ps, ws_titles_found = fetch_product_bundle_v5()
+    except Exception as ex:
+        df_pc, df_ps = _empty_prod_df(), _empty_prod_df()
+        prod_load_err = str(ex)
 
     if df_pc.empty and df_ps.empty:
-        st.info("ℹ️ `상품계약일보` 또는 `상품매출일보` 탭 데이터를 확인해 주세요.")
+        msg_extra = f" (시트 탭: {', '.join(ws_titles_found)})" if ws_titles_found else ""
+        err_extra = f" — 오류: {prod_load_err}" if prod_load_err else ""
+        st.info(f"ℹ️ `상품계약일보` 또는 `상품매출일보` 탭 데이터를 확인해 주세요.{msg_extra}{err_extra}")
     else:
         _, vdt_daily_rows, _ = fetch_sheets()
         v_dates = set()
