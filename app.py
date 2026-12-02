@@ -1400,17 +1400,27 @@ if st.session_state.get('active_main_screen') == "PROD":
             'pname_raw', 'igrp_raw', 'mgrp_raw', 'mname_raw', 'umodel_raw', 'mdiv_raw',
             'raw_sq', 'qty_cnt', 'sale_qty', 'is_amt_only', 'val_k', 'cat1', 'cat2', 'cat3', 'cat4',
             'coupon_tag', 'is_fourseason', 'is_fs_567', 'is_bed_q_up', 'is_matt_q_up',
-            'is_on_biz', 'is_joy_desk', 'is_basic_grp', 'is_sig_grp', 'is_milan_wardrobe'
+            'is_on_biz', 'is_on_order', 'is_joy_desk', 'is_basic_grp', 'is_sig_grp', 'is_milan_wardrobe'
         ])
 
-    def _find_ae_biz_col_index(df, uniq_headers):
+    def _find_col31_biz_index(df, uniq_headers):
+        # 1) 31번째 열(0-based index 30)에 '모델 개발조직(상품기획)' 또는 '온라인사업부'가 있는지 최우선 확인
+        if len(uniq_headers) > 30:
+            h30 = re.sub(r'\s+', '', str(uniq_headers[30]))
+            s30 = df.iloc[:, 30].astype(str).str.strip()
+            if '모델개발조직' in h30 or '개발조직' in h30 or s30.str.contains('온라인사업부', na=False).any():
+                return 30
+        # 2) 헤더명에서 '모델 개발조직(상품기획)' / '모델개발조직' / '개발조직' 검색
         for i, h in enumerate(uniq_headers):
             h_clean = re.sub(r'\s+', '', str(h))
             if '모델개발조직' in h_clean or '개발조직' in h_clean:
                 return i
-        if len(uniq_headers) > 30:
-            return 30
-        return len(uniq_headers) - 1 if len(uniq_headers) > 0 else -1
+        # 3) 전 열에서 '온라인사업부' 포함 열 탐색
+        for i in range(len(uniq_headers)):
+            s_vals = df.iloc[:, i].astype(str).str.strip()
+            if s_vals.str.contains('온라인사업부', na=False).any():
+                return i
+        return 30 if len(uniq_headers) > 30 else (len(uniq_headers) - 1 if len(uniq_headers) > 0 else -1)
 
     def _parse_sap_product_rows(raw_rows, is_sales=False):
         if not raw_rows:
@@ -1508,12 +1518,17 @@ if st.session_state.get('active_main_screen') == "PROD":
         set_mgrp = _col_str_safe(df, '세트 모델그룹명', 25)
         set_mname = _col_str_safe(df, '세트 모델명', 26)
 
-        biz_idx = _find_ae_biz_col_index(df, uniq_headers)
+        # 31번째 열(index 30) 기준 '온라인사업부' 행·열 판별 + 현장번호/판매오더번호 포함 여부 체크
+        biz_idx = _find_col31_biz_index(df, uniq_headers)
         if biz_idx >= 0:
             biz_s = df.iloc[:, biz_idx].astype(str).str.strip()
             df['is_on_biz'] = (biz_s == '온라인사업부') | biz_s.str.contains('온라인사업부', na=False)
         else:
             df['is_on_biz'] = False
+
+        on_keys = set(df.loc[df['is_on_biz'], 'order_key'].unique())
+        on_sites = set(df.loc[df['is_on_biz'], 'site_no'].unique())
+        df['is_on_order'] = df['order_key'].isin(on_keys) | df['site_no'].isin(on_sites)
 
         cat1 = pd.Series('기타', index=df.index)
         cat1[room == '서재'] = '서재'
@@ -1723,7 +1738,7 @@ if st.session_state.get('active_main_screen') == "PROD":
                    'pname_raw', 'igrp_raw', 'mgrp_raw', 'mname_raw', 'umodel_raw', 'mdiv_raw',
                    'raw_sq', 'qty_cnt', 'sale_qty', 'is_amt_only', 'val_k', 'cat1', 'cat2', 'cat3', 'cat4',
                    'coupon_tag', 'is_fourseason', 'is_fs_567', 'is_bed_q_up', 'is_matt_q_up',
-                   'is_on_biz', 'is_joy_desk', 'is_basic_grp', 'is_sig_grp', 'is_milan_wardrobe']]
+                   'is_on_biz', 'is_on_order', 'is_joy_desk', 'is_basic_grp', 'is_sig_grp', 'is_milan_wardrobe']]
 
     @st.cache_data(ttl=600, show_spinner=False)
     def fetch_product_bundle():
@@ -2499,4 +2514,3 @@ if st.session_state.get('active_main_screen') == "PROD":
             st.markdown("".join(th), unsafe_allow_html=True)
         else:
             st.warning("선택하신 조건에 해당하는 상품 실적이 없습니다.")
-
