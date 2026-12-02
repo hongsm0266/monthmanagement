@@ -122,7 +122,9 @@ css_styles = [
     ".chart-btn-group-filter { font-size: 11px; font-weight: 900; color: #1e3a8a; background: #dbeafe; border-radius: 4px; padding: 2px 0; text-align: center; margin-bottom: 4px; border: 1px solid #93c5fd;}",
     "div[role='radiogroup'] label { font-size: 13.5px !important; font-weight: 800 !important; padding: 4px 8px !important; }",
     ".prod-clean-btn div.stButton > button { background: #ffffff !important; color: #0f172a !important; border: 1px solid #e2e8f0 !important; border-bottom: 1px solid #cbd5e1 !important; box-shadow: none !important; }",
-    ".prod-clean-btn div.stButton > button[kind='primary'] { background: #eff6ff !important; color: #1d4ed8 !important; border: 1px solid #93c5fd !important; border-bottom: 2px solid #2563eb !important; }",
+    ".prod-clean-btn div.stButton > button[kind='primary'] { background: #fef2f2 !important; color: #b91c1c !important; border: 1px solid #fca5a5 !important; border-bottom: 2px solid #dc2626 !important; }",
+    ".prod-mode-bar div.stButton > button { min-height: 32px !important; padding: 3px 8px !important; font-size: 12px !important; border-radius: 6px !important; }",
+    ".prod-mode-bar div.stButton > button[kind='primary'] { background: #dc2626 !important; color: #ffffff !important; border: 1px solid #b91c1c !important; border-bottom: 2px solid #991b1b !important; }",
     "</style>"
 ]
 st.markdown("".join(css_styles), unsafe_allow_html=True)
@@ -148,7 +150,7 @@ st.markdown(
     "</div>"
     "<div class='hero-tabs-wrap'>"
     f"<span style='display:inline-block;padding:6px 14px;border-radius:7px;font-size:13.5px;font-weight:900;{'background:#fde047;color:#0f172a;border:2px solid #facc15;' if cur_screen=='VDT' else 'background:rgba(255,255,255,0.14);color:#fef08a;border:1px solid rgba(254,240,138,0.45);'}'>{'● VDT 종합관리' if cur_screen=='VDT' else '○ VDT 종합관리'}</span>"
-    f"<span style='display:inline-block;padding:6px 14px;border-radius:7px;font-size:13.5px;font-weight:900;{'background:#fb923c;color:#0f172a;border:2px solid #fdba74;' if cur_screen=='PROD' else 'background:rgba(255,255,255,0.14);color:#fed7aa;border:1px solid rgba(254,215,170,0.45);'}'>{'● 상품 종합관리' if cur_screen=='PROD' else '○ 상품 종합관리'}</span>"
+    f"<span style='display:inline-block;padding:6px 14px;border-radius:7px;font-size:13.5px;font-weight:900;{'background:#dc2626;color:#ffffff;border:2px solid #fca5a5;' if cur_screen=='PROD' else 'background:rgba(255,255,255,0.14);color:#fed7aa;border:1px solid rgba(254,215,170,0.45);'}'>{'● 상품 종합관리' if cur_screen=='PROD' else '○ 상품 종합관리'}</span>"
     "</div></div>",
     unsafe_allow_html=True
 )
@@ -160,13 +162,15 @@ if cur_screen != "PROD":
     with sw_c2:
         st.button("★ 상품 화면 보기", key="btn_scr_prod", type="secondary", on_click=_switch_screen, args=("PROD",), use_container_width=True)
 else:
-    sw_c1, sw_c2, sw_c3, sw_c4 = st.columns([2.2, 1.7, 1.7, 6.4])
+    st.markdown('<div class="prod-mode-bar">', unsafe_allow_html=True)
+    sw_c1, sw_c2, sw_c3, sw_c4 = st.columns([1.8, 1.1, 1.1, 8.0])
     with sw_c1:
-        st.button("← VDT 종합관리 전환", key="btn_scr_vdt", type="secondary", on_click=_switch_screen, args=("VDT",), use_container_width=True)
+        st.button("⇄ VDT 화면 전환", key="btn_scr_vdt", type="secondary", on_click=_switch_screen, args=("VDT",), use_container_width=True)
     with sw_c2:
         st.button("✓ 계약" if cur_pmode == "CONTRACT" else "계약", key="btn_pmode_contract", type="primary" if cur_pmode == "CONTRACT" else "secondary", on_click=_set_prod_mode, args=("CONTRACT",), use_container_width=True)
     with sw_c3:
         st.button("✓ 매출" if cur_pmode == "SALES" else "매출", key="btn_pmode_sales", type="primary" if cur_pmode == "SALES" else "secondary", on_click=_set_prod_mode, args=("SALES",), use_container_width=True)
+    st.markdown('</div>', unsafe_allow_html=True)
 
 
 def clean_str(val): return re.sub(r'\s+', '', str(val))
@@ -2105,8 +2109,8 @@ if cur_screen == "PROD":
                 return "비교 -", "#475569"
             pct_s = f" ({d/abs(b)*100:+.0f}%)" if b > 0 else ""
             if d > 0:
-                return f"비교 +{d:,.0f}{pct_s} ▲", "#dc2626"
-            return f"비교 {d:,.0f}{pct_s} ▼", "#2563eb"
+                return f"비교 +{d:,.0f}{pct_s} ▲", "#f87171"
+            return f"비교 {d:,.0f}{pct_s} ▼", "#60a5fa"
 
         extra_summary_rows = []
         if dc1 == '🏠 전체 9대 품목':
@@ -2209,9 +2213,11 @@ if cur_screen == "PROD":
             f"<span style='color:#fde047;font-size:16px;'>{cur_view_v:,.0f}</span> "
             f"<span style='color:#93c5fd;font-size:13.5px;'>({cur_view_q:,.0f}개 · 객단가 {cur_view_u:,.0f}만)</span>"
             f" &nbsp;<span style='color:#7dd3fc;font-size:13.5px;font-weight:900;'>| ON: {on_v:,.0f} ({on_pct:.1f}% · {on_q:,.0f}개)</span>"
-            f" &nbsp;<span style='color:#cbd5e1;font-weight:900;'>/</span>&nbsp; <b style='color:#f8fafc;'>비교기준</b>({p_disp}): <span style='color:#e2e8f0;font-weight:900;'>{prev_view_v:,.0f} ({prev_view_q:,.0f}개 · 객단가 {prev_view_u:,.0f}만)</span>"
-            f" &nbsp;<span style='color:#cbd5e1;font-weight:900;'>/</span>&nbsp; <span style='color:{v_cmp_c};font-weight:900;'>{v_cmp_s}</span></div>"
-            f"<div style='font-size:12.5px;color:#cbd5e1;margin-top:4px;'>비교 ON: {on_pv:,.0f} ({on_ppct:.1f}% · {on_pq:,.0f}개) &nbsp;|&nbsp; "
+            f" &nbsp;<span style='color:#f8fafc;font-weight:900;'>/</span>&nbsp; <b style='color:#fde68a;'>비교기준</b>({p_disp}): <span style='color:#f8fafc;font-weight:900;'>{prev_view_v:,.0f} ({prev_view_q:,.0f}개 · 객단가 {prev_view_u:,.0f}만)</span>"
+            f" &nbsp;<span style='color:#f8fafc;font-weight:900;'>/</span>&nbsp; <span style='color:{v_cmp_c};font-weight:900;'>{v_cmp_s}</span></div>"
+            f"<div style='margin-top:5px;font-weight:900;font-size:13.5px;color:#f8fafc;'>"
+            f"<span style='color:#bae6fd;font-size:14px;font-weight:900;'>비교 ON: {on_pv:,.0f} ({on_ppct:.1f}% · {on_pq:,.0f}개)</span>"
+            f" &nbsp;|&nbsp; "
             f"<span style='color:{on_cmp_c};font-weight:900;font-size:14px;letter-spacing:-0.2px;'>{on_cmp_label_s}</span></div></div>",
             unsafe_allow_html=True
         )
@@ -2559,22 +2565,4 @@ if cur_screen == "PROD":
                 cq_s = "-" if r['amt_only'] else f"<span style='color:#1d4ed8;font-weight:900;font-size:13px;'>{r['cq']:,.0f}개</span>"
                 q_diff = r['cq'] - r['pq']
                 qdiff_s = "-" if r['amt_only'] else (f"<span style='color:#dc2626;'>{q_diff:+,.0f}개 ▲</span>" if q_diff > 0.05 else (f"<span style='color:#2563eb;'>{q_diff:+,.0f}개 ▼</span>" if q_diff < -0.05 else "-"))
-                u_s = "-" if r['amt_only'] else f"<b style='color:#0f172a;font-size:13px;'>{r['cu']:,.0f}만</b>"
-                th.append(
-                    f"<tr style='{tr_bg}'>"
-                    f"<td style='text-align:left;padding:4px 8px;font-weight:900;color:#0f172a;border-right:2px solid #94a3b8;'>{r['item']}</td>"
-                    f"<td class='sub-td' style='text-align:center;'>{pq_s}</td>"
-                    f"<td class='sub-td' style='text-align:right;padding-right:6px;color:#0f172a;font-weight:900;'>{r['pv']:,.0f}</td>"
-                    f"<td class='sub-td' style='text-align:center;border-right:2px solid #94a3b8;color:#0f172a;'><b>{r['psh']:.1f}%</b></td>"
-                    f"<td style='text-align:center;'>{cq_s}</td>"
-                    f"<td style='text-align:right;padding-right:6px;font-weight:900;color:#0f172a;font-size:13px;'>{r['cv']:,.0f}</td>"
-                    f"<td style='text-align:center;border-right:2px solid #94a3b8;'><span style='color:#dc2626;font-weight:900;font-size:13px;'>{r['csh']:.1f}%</span></td>"
-                    f"<td style='text-align:center;background:#f8fafc;'>{_dfm_p(r['cv'], r['pv'])}</td>"
-                    f"<td style='text-align:center;font-weight:900;'>{qdiff_s}</td>"
-                    f"<td style='text-align:center;'>{u_s}</td>"
-                    "</tr>"
-                )
-            th.append("</tbody></table></div>")
-            st.markdown("".join(th), unsafe_allow_html=True)
-        else:
-            st.warning("선택하신 조건에 해당하는 상품 실적이 없습니다.")
+                u_s = "-" if r['amt_only'] else f"<b style='color:#0f172a;font-size:13
