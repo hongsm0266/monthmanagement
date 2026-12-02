@@ -101,23 +101,35 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-def get_gspread_client():
+def get_gspread_client_with_diag():
+    diag = {
+        "has_secrets_key": "gcp_service_account" in st.secrets,
+        "client_ok": False,
+        "client_err": ""
+    }
     try:
-        if "gcp_service_account" not in st.secrets:
-            return None
+        if not diag["has_secrets_key"]:
+            diag["client_err"] = "st.secrets에 'gcp_service_account' 키가 없습니다."
+            return None, diag
+        sa_info = dict(st.secrets["gcp_service_account"])
+        if "private_key" in sa_info and isinstance(sa_info["private_key"], str):
+            sa_info["private_key"] = sa_info["private_key"].replace("\\n", "\n")
         creds = Credentials.from_service_account_info(
-            dict(st.secrets["gcp_service_account"]),
+            sa_info,
             scopes=[
                 "https://www.googleapis.com/auth/spreadsheets",
                 "https://www.googleapis.com/auth/drive"
             ]
         )
-        return gspread.authorize(creds)
-    except Exception:
-        return None
+        gc = gspread.authorize(creds)
+        diag["client_ok"] = True
+        return gc, diag
+    except Exception as e:
+        diag["client_err"] = f"{type(e).__name__}: {e}"
+        return None, diag
 
 
-client = get_gspread_client()
+client, client_diag = get_gspread_client_with_diag()
 
 
 def safe_api_call(fn, *args, **kwargs):
@@ -143,18 +155,32 @@ def get_prev_month_date(ref_d, months_back=1):
 
 
 @st.cache_data(ttl=600, show_spinner=False)
+def fetch_sheets_diag(has_client):
+    info = {"tabs": [], "daily_rows": 0, "hc_rows": 0, "err": ""}
+    if not has_client or not client:
+        info["err"] = client_diag.get("client_err") or "client 없음"
+        return [], [], [], info
+    try:
+        sh = safe_api_call(client.open_by_url, SHEET_URL)
+        ws_objs = safe_api_call(sh.worksheets)
+        info["tabs"] = [ws.title.strip() for ws in ws_objs]
+        ws_map = {ws.title.strip(): ws for ws in ws_objs}
+        daily_ws = ws_map.get("일보모음") or next((w for t, w in ws_map.items() if "일보" in t and "상품" not in t), None)
+        hc_ws = ws_map.get("대리점 및 영업사원(HC) 정보") or next((w for t, w in ws_map.items() if "HC" in t or "영업사원" in t), None)
+        tgt_ws = ws_map.get("주차별 목표 세팅") or next((w for t, w in ws_map.items() if "목표" in t), None)
+        r_daily = safe_api_call(daily_ws.get_all_values) if daily_ws else []
+        r_hc = safe_api_call(hc_ws.get_all_values) if hc_ws else []
+        r_tgt = safe_api_call(tgt_ws.get_all_values) if tgt_ws else []
+        info["daily_rows"] = len(r_daily)
+        info["hc_rows"] = len(r_hc)
+        return r_hc, r_daily, r_tgt, info
+    except Exception as e:
+        info["err"] = f"{type(e).__name__}: {e}"
+        return [], [], [], info
+
+
 def fetch_sheets():
-    if not client:
-        return [], [], []
-    sh = safe_api_call(client.open_by_url, SHEET_URL)
-    ws_objs = safe_api_call(sh.worksheets)
-    ws_map = {ws.title.strip(): ws for ws in ws_objs}
-    daily_ws = ws_map.get("일보모음") or next((w for t, w in ws_map.items() if "일보" in t and "상품" not in t), None)
-    hc_ws = ws_map.get("대리점 및 영업사원(HC) 정보") or next((w for t, w in ws_map.items() if "HC" in t or "영업사원" in t), None)
-    tgt_ws = ws_map.get("주차별 목표 세팅") or next((w for t, w in ws_map.items() if "목표" in t), None)
-    r_daily = safe_api_call(daily_ws.get_all_values) if daily_ws else []
-    r_hc = safe_api_call(hc_ws.get_all_values) if hc_ws else []
-    r_tgt = safe_api_call(tgt_ws.get_all_values) if tgt_ws else []
+    r_hc, r_daily, r_tgt, _ = fetch_sheets_diag(client is not None)
     return r_hc, r_daily, r_tgt
 
 
@@ -291,8 +317,14 @@ else:
 # 1부: VDT 종합관리 화면
 # ==============================================================================
 if cur_screen == "VDT":
-    r_hc, r_daily, _ = fetch_sheets()
+    r_hc, r_daily, _, v_diag = fetch_sheets_diag(client is not None)
     df_vdt = parse_vdt_daily_df(r_hc, r_daily)
+
+    st.caption(
+        f"[진단] secrets={client_diag['has_secrets_key']} | client={client is not None} | "
+        f"일보모음={v_diag['daily_rows']}행 | HC={v_diag['hc_rows']}행 | "
+        f"파싱={len(df_vdt)}행 | 오류={v_diag['err'] or client_diag['client_err'] or '없음'}"
+    )
 
     if df_vdt.empty:
         st.info("ℹ️ `일보모음` 시트 데이터를 불러오지 못했거나 표시할 실적이 없습니다.")
@@ -678,7 +710,7 @@ if cur_screen == "PROD":
             mgrp_m = mgrp.loc[idx_m]
             df.loc[idx_m, 'cat3'] = mgrp_m.apply(_fs_grp)
             df.loc[idx_m, 'is_fourseason'] = mgrp_m.str.contains('포시즌', na=False)
-            df.loc[idx_m, 'is_fs_567'] = mgrp_m.str.contains('포시즌\s*[567]|포시즌[567]', regex=True, na=False)
+            df.loc[idx_m, 'is_fs_567'] = mgrp_m.str.contains(r'포시즌\s*[567]|포시즌[567]', regex=True, na=False)
             sz_m = iname.loc[idx_m].str.replace(r'^(침실매트리스|매트리스)\s*', '', regex=True).str.strip()
             mg_m = mgrp_m.str.replace(r'^(침실매트리스|매트리스)\s*', '', regex=True).str.strip()
             df.loc[idx_m, 'cat4'] = mg_m.replace('', '매트리스') + np.where(sz_m != '', " [" + sz_m + "]", "")
@@ -783,31 +815,44 @@ if cur_screen == "PROD":
                    'is_on_biz', 'is_on_order', 'is_joy_desk', 'is_basic_grp', 'is_sig_grp', 'is_milan_wardrobe']]
 
     @st.cache_data(ttl=600, show_spinner=False)
-    def fetch_product_bundle_v5():
-        if not client:
-            return _empty_prod_df(), _empty_prod_df(), []
-        sh = safe_api_call(client.open_by_url, SHEET_URL)
-        ws_objs = safe_api_call(sh.worksheets)
-        ws_titles = [ws.title.strip() for ws in ws_objs]
-        ws_map = {ws.title.strip(): ws for ws in ws_objs}
-        c_ws = ws_map.get("상품계약일보") or next((w for t, w in ws_map.items() if "상품계약" in t), None)
-        s_ws = ws_map.get("상품매출일보") or next((w for t, w in ws_map.items() if "상품매출" in t), None)
-        rc = safe_api_call(c_ws.get_all_values) if c_ws else []
-        rs = safe_api_call(s_ws.get_all_values) if s_ws else []
-        return _parse_sap_product_rows(rc, False), _parse_sap_product_rows(rs, True), ws_titles
+    def fetch_product_bundle_v6(has_client):
+        info = {"tabs": [], "c_raw_rows": 0, "s_raw_rows": 0, "pc_rows": 0, "ps_rows": 0, "err": ""}
+        if not has_client or not client:
+            info["err"] = client_diag.get("client_err") or "client 없음"
+            return _empty_prod_df(), _empty_prod_df(), info
+        try:
+            sh = safe_api_call(client.open_by_url, SHEET_URL)
+            ws_objs = safe_api_call(sh.worksheets)
+            info["tabs"] = [ws.title.strip() for ws in ws_objs]
+            ws_map = {ws.title.strip(): ws for ws in ws_objs}
+            c_ws = ws_map.get("상품계약일보") or next((w for t, w in ws_map.items() if "상품계약" in t), None)
+            s_ws = ws_map.get("상품매출일보") or next((w for t, w in ws_map.items() if "상품매출" in t), None)
+            rc = safe_api_call(c_ws.get_all_values) if c_ws else []
+            rs = safe_api_call(s_ws.get_all_values) if s_ws else []
+            info["c_raw_rows"] = len(rc)
+            info["s_raw_rows"] = len(rs)
+            dpc = _parse_sap_product_rows(rc, False)
+            dps = _parse_sap_product_rows(rs, True)
+            info["pc_rows"] = len(dpc)
+            info["ps_rows"] = len(dps)
+            return dpc, dps, info
+        except Exception as e:
+            info["err"] = f"{type(e).__name__}: {e}"
+            return _empty_prod_df(), _empty_prod_df(), info
 
-    prod_load_err = ""
-    ws_titles_found = []
-    try:
-        with st.spinner("📦 상품계약일보 · 상품매출일보 데이터를 불러오는 중입니다..."):
-            df_pc, df_ps, ws_titles_found = fetch_product_bundle_v5()
-    except Exception as ex:
-        df_pc, df_ps = _empty_prod_df(), _empty_prod_df()
-        prod_load_err = str(ex)
+    with st.spinner("📦 상품계약일보 · 상품매출일보 데이터를 불러오는 중입니다..."):
+        df_pc, df_ps, p_diag = fetch_product_bundle_v6(client is not None)
+
+    st.caption(
+        f"[진단] secrets={client_diag['has_secrets_key']} | client={client is not None} | "
+        f"계약원본={p_diag['c_raw_rows']}행(파싱={p_diag['pc_rows']}) | "
+        f"매출원본={p_diag['s_raw_rows']}행(파싱={p_diag['ps_rows']}) | "
+        f"탭={','.join(p_diag['tabs'][:8])} | 오류={p_diag['err'] or client_diag['client_err'] or '없음'}"
+    )
 
     if df_pc.empty and df_ps.empty:
-        msg_extra = f" (시트 탭: {', '.join(ws_titles_found)})" if ws_titles_found else ""
-        err_extra = f" — 오류: {prod_load_err}" if prod_load_err else ""
+        msg_extra = f" (시트 탭: {', '.join(p_diag['tabs'])})" if p_diag["tabs"] else ""
+        err_extra = f" — 오류: {p_diag['err'] or client_diag['client_err']}" if (p_diag["err"] or client_diag["client_err"]) else ""
         st.info(f"ℹ️ `상품계약일보` 또는 `상품매출일보` 탭 데이터를 확인해 주세요.{msg_extra}{err_extra}")
     else:
         _, vdt_daily_rows, _ = fetch_sheets()
@@ -1337,7 +1382,7 @@ if cur_screen == "PROD":
                         ok_cnt += 1
                         p_col = g_ok['pname_raw'].astype(str)
                         c_holder = int(p_col.str.contains('거치대', na=False).sum())
-                        c_acc = int(p_col.str.contains('책상장\s*ACC', regex=True, na=False).sum())
+                        c_acc = int(p_col.str.contains(r'책상장\s*ACC', regex=True, na=False).sum())
                         c_light = int(p_col.str.contains('책상조명', na=False).sum())
                         pos_c = [x for x in [c_holder, c_acc, c_light] if x > 0]
                         set_est = max(pos_c) if pos_c else max(1, int(round(float(g_ok['sale_qty'].sum()))))
