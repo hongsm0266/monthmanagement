@@ -333,12 +333,6 @@ if cur_screen == "VDT":
     r_hc, r_daily, _, v_diag = fetch_sheets_diag(client is not None)
     df_vdt = parse_vdt_daily_df(r_hc, r_daily)
 
-    st.caption(
-        f"[진단] secrets={client_diag['has_secrets_key']} | client={client is not None} | "
-        f"일보모음={v_diag['daily_rows']}행 | HC={v_diag['hc_rows']}행 | "
-        f"파싱={len(df_vdt)}행 | 오류={v_diag['err'] or client_diag['client_err'] or '없음'}"
-    )
-
     if df_vdt.empty:
         st.info("ℹ️ `일보모음` 시트 데이터를 불러오지 못했거나 표시할 실적이 없습니다.")
     else:
@@ -855,13 +849,6 @@ if cur_screen == "PROD":
 
     with st.spinner("📦 상품계약일보 · 상품매출일보 데이터를 불러오는 중입니다..."):
         df_pc, df_ps, p_diag = fetch_product_bundle_v7(client is not None)
-
-    st.caption(
-        f"[진단] secrets={client_diag['has_secrets_key']} | client={client is not None} | "
-        f"계약원본={p_diag['c_raw_rows']}행(파싱={p_diag['pc_rows']}) | "
-        f"매출원본={p_diag['s_raw_rows']}행(파싱={p_diag['ps_rows']}) | "
-        f"탭={','.join(p_diag['tabs'][:8])} | 오류={p_diag['err'] or client_diag['client_err'] or '없음'}"
-    )
 
     if df_pc.empty and df_ps.empty:
         msg_extra = f" (시트 탭: {', '.join(p_diag['tabs'])})" if p_diag["tabs"] else ""
