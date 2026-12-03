@@ -1364,7 +1364,7 @@ if cur_screen == "VDT":
 
 
 # ==============================================================================
-# 2부: 상품 종합관리 화면 (네모칸 축소 · 하위카테고리 정렬 · / 구분 · ON 비교 강조)
+# 2부: 상품 종합관리 화면 (붙박이장 기준 통일 + [비교대상] 比 / ON 比 반영)
 # ==============================================================================
 if cur_screen == "PROD":
     PROD_CAT1_9 = [
@@ -1981,6 +1981,27 @@ if cur_screen == "PROD":
         cs_d, ce_d = _rng(p_sc, p_qdt)
         p_disp = f"[{p_cdt.month}/{p_cdt.day}일]지정누적" if p_sp == ref_custom_opt else str(p_sp)
         c_disp = f"[{p_qdt.month}/{p_qdt.day}일]지정누적" if (p_sc == ref_curr_mtd and st.session_state.get('p_use_custom_curr_dt', False)) else str(p_sc)
+
+        def _build_bi_prefix(curr_lbl, prev_lbl):
+            c_txt = str(curr_lbl)
+            p_txt = str(prev_lbl)
+            if "▪️" in c_txt:
+                w_part = p_txt.split("(")[0].replace("▪️", "").strip()
+                d_part = p_txt.split("(")[1].replace(")", "").strip() if "(" in p_txt else ""
+                return f"{w_part} ({d_part}) 比" if d_part else f"{w_part} 比"
+            if "[월마감]" in c_txt:
+                m_part = p_txt.replace("📊 [월마감]", "").strip()
+                return f"전월 마감({m_part}) 比" if m_part else "전월 마감 比"
+            if p_txt == "전월동일누적분":
+                return "전월동일 比"
+            if p_txt == "전전월동일누적분":
+                return "전전월동일 比"
+            if p_txt == "전년동일누적분":
+                return "전년동일 比"
+            clean_p = p_txt.replace("📊 [월마감]", "").replace("▪️", "").strip()
+            return f"{clean_p} 比"
+
+        bi_prefix = _build_bi_prefix(c_disp, p_disp)
         pvt = st.session_state['p_view_target']
 
         def _flt(src, sd, ed):
@@ -2000,7 +2021,7 @@ if cur_screen == "PROD":
             "<div style='border-top:1px solid #cbd5e1;padding-top:8px;margin-top:8px;margin-bottom:6px;display:flex;align-items:center;flex-wrap:wrap;gap:10px;'>"
             "<span style='font-size:15px;font-weight:900;color:#0f172a;'>🛋️ 9대 품목 및 하위카테고리</span>"
             f"<span style='color:#1e3a8a;font-size:12.5px;font-weight:800;'>/ 조회: {cs_d} ~ {ce_d}</span>"
-            f"<span style='color:#065f46;font-size:12.5px;font-weight:800;'>/ 비교: {ps_d} ~ {pe_d}</span></div>",
+            f"<span style='color:#065f46;font-size:12.5px;font-weight:800;'>/ {bi_prefix} ({ps_d} ~ {pe_d})</span></div>",
             unsafe_allow_html=True
         )
 
@@ -2106,11 +2127,11 @@ if cur_screen == "PROD":
         def _cmp_str(a, b):
             d = a - b
             if abs(d) < 0.05:
-                return "비교 -", "#475569"
+                return f"{bi_prefix} -", "#cbd5e1"
             pct_s = f" ({d/abs(b)*100:+.0f}%)" if b > 0 else ""
             if d > 0:
-                return f"비교 +{d:,.0f}{pct_s} ▲", "#f87171"
-            return f"비교 {d:,.0f}{pct_s} ▼", "#60a5fa"
+                return f"{bi_prefix} +{d:,.0f}{pct_s} ▲", "#f87171"
+            return f"{bi_prefix} {d:,.0f}{pct_s} ▼", "#60a5fa"
 
         extra_summary_rows = []
         if dc1 == '🏠 전체 9대 품목':
@@ -2205,7 +2226,7 @@ if cur_screen == "PROD":
         mode_kr = "매출" if is_sales_mode else "계약"
         v_cmp_s, v_cmp_c = _cmp_str(cur_view_v, prev_view_v)
         on_cmp_s, on_cmp_c = _cmp_str(on_v, on_pv)
-        on_cmp_label_s = on_cmp_s.replace("비교 ", "ON 비교 ")
+        on_cmp_label_s = on_cmp_s.replace(f"{bi_prefix} ", f"{bi_prefix.replace(' 比', '')} ON 比 ")
 
         st.markdown(
             f"<div style='background:#0f172a;color:white;padding:11px 16px;border-radius:8px;margin:8px 0 10px 0;line-height:1.55;'>"
@@ -2213,10 +2234,10 @@ if cur_screen == "PROD":
             f"<span style='color:#fde047;font-size:16px;'>{cur_view_v:,.0f}</span> "
             f"<span style='color:#93c5fd;font-size:13.5px;'>({cur_view_q:,.0f}개 · 객단가 {cur_view_u:,.0f}만)</span>"
             f" &nbsp;<span style='color:#7dd3fc;font-size:13.5px;font-weight:900;'>| ON: {on_v:,.0f} ({on_pct:.1f}% · {on_q:,.0f}개)</span>"
-            f" &nbsp;<span style='color:#f8fafc;font-weight:900;'>/</span>&nbsp; <b style='color:#fde68a;'>비교기준</b>({p_disp}): <span style='color:#f8fafc;font-weight:900;'>{prev_view_v:,.0f} ({prev_view_q:,.0f}개 · 객단가 {prev_view_u:,.0f}만)</span>"
+            f" &nbsp;<span style='color:#f8fafc;font-weight:900;'>/</span>&nbsp; <b style='color:#fde68a;'>{bi_prefix}</b>({p_disp}): <span style='color:#f8fafc;font-weight:900;'>{prev_view_v:,.0f} ({prev_view_q:,.0f}개 · 객단가 {prev_view_u:,.0f}만)</span>"
             f" &nbsp;<span style='color:#f8fafc;font-weight:900;'>/</span>&nbsp; <span style='color:{v_cmp_c};font-weight:900;'>{v_cmp_s}</span></div>"
             f"<div style='margin-top:5px;font-weight:900;font-size:13.5px;color:#f8fafc;'>"
-            f"<span style='color:#bae6fd;font-size:14px;font-weight:900;'>비교 ON: {on_pv:,.0f} ({on_ppct:.1f}% · {on_pq:,.0f}개)</span>"
+            f"<span style='color:#bae6fd;font-size:14px;font-weight:900;'>{bi_prefix} ON: {on_pv:,.0f} ({on_ppct:.1f}% · {on_pq:,.0f}개)</span>"
             f" &nbsp;|&nbsp; "
             f"<span style='color:{on_cmp_c};font-weight:900;font-size:14px;letter-spacing:-0.2px;'>{on_cmp_label_s}</span></div></div>",
             unsafe_allow_html=True
@@ -2239,8 +2260,8 @@ if cur_screen == "PROD":
 
             st.markdown(
                 f"<div style='padding:3px 0 3px 10px;margin:2px 0 8px 0;font-size:13.5px;font-weight:800;color:#0f172a;'>"
-                f"🛋️ 하위구분 정렬 — 일반소파 <b>{norm_sf_v:,.0f} ({norm_sf_pct:.1f}%)</b> / 비교 {norm_sf_ppct:.1f}% · "
-                f"리클라이너 <b>{recl_sf_v:,.0f} ({recl_sf_pct:.1f}%)</b> / 비교 {recl_sf_ppct:.1f}%</div>",
+                f"🛋️ 하위구분 정렬 — 일반소파 <b>{norm_sf_v:,.0f} ({norm_sf_pct:.1f}%)</b> / {bi_prefix} {norm_sf_ppct:.1f}% · "
+                f"리클라이너 <b>{recl_sf_v:,.0f} ({recl_sf_pct:.1f}%)</b> / {bi_prefix} {recl_sf_ppct:.1f}%</div>",
                 unsafe_allow_html=True
             )
 
@@ -2250,24 +2271,32 @@ if cur_screen == "PROD":
             b_tot_v = float(b_curr['val_k'].sum()) if not b_curr.empty else 0.0
             bp_tot_v = float(b_prev['val_k'].sum()) if not b_prev.empty else 0.0
 
-            def _sig_order_amt(df_b):
-                if df_b.empty: return 0.0
-                s_ords = set()
+            def _order_group_amt(df_b, grp_kind):
+                if df_b.empty:
+                    return 0.0
+                target_ords = set()
+                has_bd = df_b['mdiv_raw'].str.contains('붙박이장|도어', na=False) | df_b['igrp_raw'].str.contains('도어|SRD', na=False)
                 for ok, g in df_b.groupby('order_key'):
-                    has_s = g['is_sig_grp'].astype(bool).any()
-                    has_bd = g['mdiv_raw'].str.contains('붙박이장|도어', na=False).any() or g['igrp_raw'].str.contains('도어|SRD', na=False).any()
-                    if has_s and has_bd:
-                        s_ords.add(ok)
-                return float(df_b[df_b['order_key'].isin(s_ords)]['val_k'].sum())
+                    g_bd = has_bd.loc[g.index].any()
+                    if grp_kind == 'SIG':
+                        if g['is_sig_grp'].astype(bool).any() and g_bd:
+                            target_ords.add(ok)
+                    elif grp_kind == 'BASIC':
+                        if g['is_basic_grp'].astype(bool).any() and g_bd:
+                            target_ords.add(ok)
+                    elif grp_kind == 'MILAN':
+                        if g['is_milan_wardrobe'].astype(bool).any() and g_bd:
+                            target_ords.add(ok)
+                return float(df_b[df_b['order_key'].isin(target_ords)]['val_k'].sum())
 
-            sig_ord_v = _sig_order_amt(b_curr)
+            sig_ord_v = _order_group_amt(b_curr, 'SIG')
             sig_ord_pct = (sig_ord_v / b_tot_v * 100.0) if b_tot_v > 0 else 0.0
-            sig_p_ord_v = _sig_order_amt(b_prev)
+            sig_p_ord_v = _order_group_amt(b_prev, 'SIG')
             sig_p_ord_pct = (sig_p_ord_v / bp_tot_v * 100.0) if bp_tot_v > 0 else 0.0
 
-            bas_v = float(b_curr[b_curr['is_basic_grp'].astype(bool)]['val_k'].sum()) if not b_curr.empty else 0.0
-            sg_v = float(b_curr[b_curr['is_sig_grp'].astype(bool)]['val_k'].sum()) if not b_curr.empty else 0.0
-            ml_v = float(b_curr[b_curr['is_milan_wardrobe'].astype(bool)]['val_k'].sum()) if not b_curr.empty else 0.0
+            bas_v = _order_group_amt(b_curr, 'BASIC')
+            sg_v = sig_ord_v
+            ml_v = _order_group_amt(b_curr, 'MILAN')
 
             bas_pct = (bas_v / b_tot_v * 100.0) if b_tot_v > 0 else 0.0
             sg_pct = (sg_v / b_tot_v * 100.0) if b_tot_v > 0 else 0.0
@@ -2277,7 +2306,7 @@ if cur_screen == "PROD":
                 f"<div style='padding:3px 0 3px 10px;margin:2px 0 8px 0;line-height:1.5;'>"
                 f"<div style='font-size:13.5px;font-weight:900;color:#0f172a;'>🗄️ 시그니처 붙박이장(도어포함) 오더 비중: "
                 f"<span style='color:#1d4ed8;font-size:15px;'>{sig_ord_pct:.1f}%</span> "
-                f"<span style='font-size:12.5px;color:#334155;'>({sig_ord_v:,.0f} / 전체 {b_tot_v:,.0f} / 비교 {sig_p_ord_pct:.1f}%)</span></div>"
+                f"<span style='font-size:12.5px;color:#334155;'>({sig_ord_v:,.0f} / 전체 {b_tot_v:,.0f} / {bi_prefix} {sig_p_ord_pct:.1f}%)</span></div>"
                 f"<div style='font-size:13px;font-weight:800;color:#1e293b;'>"
                 f"베이직 <b>{bas_v:,.0f} ({bas_pct:.1f}%)</b> · "
                 f"시그니처 <b>{sg_v:,.0f} ({sg_pct:.1f}%)</b> · "
@@ -2311,7 +2340,7 @@ if cur_screen == "PROD":
                 f"<div style='padding:3px 0 3px 10px;margin:2px 0 8px 0;font-size:13.5px;font-weight:900;color:#0f172a;'>"
                 f"포시즌 5·6·7 합산: <span style='color:#15803d;'>{fs567_v:,.0f} ({fs567_q:,.0f}개)</span> / "
                 f"침실침대(Q↑) + 매트리스(Q↑) 동시 구매율: <span style='color:#15803d;font-size:15px;'>{c_combo_pct:.1f}%</span> "
-                f"<span style='font-size:12.5px;color:#334155;'>(침대 Q↑ {c_tot_b_q:,.0f}개 중 매트 Q↑ 동반 {c_matched_q:,.0f}개 / 비교 {p_combo_pct:.1f}%)</span></div>",
+                f"<span style='font-size:12.5px;color:#334155;'>(침대 Q↑ {c_tot_b_q:,.0f}개 중 매트 Q↑ 동반 {c_matched_q:,.0f}개 / {bi_prefix} {p_combo_pct:.1f}%)</span></div>",
                 unsafe_allow_html=True
             )
 
@@ -2410,11 +2439,11 @@ if cur_screen == "PROD":
         def _diff_txt_and_color(a, b):
             d = a - b
             if abs(d) < 0.05:
-                return "비교 -", "#475569"
+                return f"{bi_prefix} -", "#475569"
             pct_s = f" ({d/abs(b)*100:+.0f}%)" if b > 0 else ""
             if d > 0:
-                return f"비교 +{d:,.0f}{pct_s} ▲", "#dc2626"
-            return f"비교 {d:,.0f}{pct_s} ▼", "#2563eb"
+                return f"{bi_prefix} +{d:,.0f}{pct_s} ▲", "#dc2626"
+            return f"{bi_prefix} {d:,.0f}{pct_s} ▼", "#2563eb"
 
         if not dp_tbl.empty and (dp_tbl['cv'].sum() != 0 or dp_tbl['pv'].sum() != 0):
             plot_p = dp_tbl[~dp_tbl['is_sum_row']].head(10).copy()
@@ -2433,7 +2462,7 @@ if cur_screen == "PROD":
                 curr_hovers.append(
                     f"<b>{pr_row['item']}</b><br>"
                     f"조회({c_disp}): <b>{pr_row['cv']:,.0f}</b> ({pr_row['csh']:.1f}% · {q_str} · 객단가 {u_str})<br>"
-                    f"비교({p_disp}): <b>{pr_row['pv']:,.0f}</b> ({pr_row['psh']:.1f}% · {pq_str})<br>"
+                    f"{bi_prefix} ({p_disp}): <b>{pr_row['pv']:,.0f}</b> ({pr_row['psh']:.1f}% · {pq_str})<br>"
                     f"<span style='color:{dt_col};'><b>{dt_str}</b></span>"
                 )
                 curr_annots.append((dt_str, dt_col))
@@ -2441,7 +2470,7 @@ if cur_screen == "PROD":
             if dc1 == '🏠 전체 9대 품목':
                 fig_p = go.Figure()
                 fig_p.add_trace(go.Bar(
-                    name=f"비교 ({p_disp})",
+                    name=f"{bi_prefix} ({p_disp})",
                     x=[f"<b>{x}</b>" for x in plot_p['item']],
                     y=plot_p['pv'],
                     marker_color='#94a3b8',
@@ -2492,12 +2521,12 @@ if cur_screen == "PROD":
                     h_hovers.append(
                         f"<b>{pr_row['item']}</b><br>"
                         f"조회({c_disp}): <b>{pr_row['cv']:,.0f}</b> ({pr_row['csh']:.1f}% · {q_str} · 객단가 {u_str})<br>"
-                        f"비교({p_disp}): <b>{pr_row['pv']:,.0f}</b> ({pr_row['psh']:.1f}% · {pq_str})<br>"
+                        f"{bi_prefix} ({p_disp}): <b>{pr_row['pv']:,.0f}</b> ({pr_row['psh']:.1f}% · {pq_str})<br>"
                         f"<span style='color:{dt_col};'><b>{dt_str}</b></span>"
                     )
                 fig_p = go.Figure()
                 fig_p.add_trace(go.Bar(
-                    name=f"비교 ({p_disp})",
+                    name=f"{bi_prefix} ({p_disp})",
                     y=[f"<b>{x}</b>" for x in plot_h['item']],
                     x=plot_h['pv'],
                     orientation='h',
@@ -2540,16 +2569,16 @@ if cur_screen == "PROD":
 
             def _dfm_p(a, b):
                 d = a - b
-                if abs(d) < 0.05: return "<span class='wow-same'>비교 -</span>"
+                if abs(d) < 0.05: return f"<span class='wow-same'>{bi_prefix} -</span>"
                 pct_s = f" ({d/abs(b)*100:+.0f}%)" if b > 0 else ""
                 if d > 0:
-                    return f"<span style='color:#dc2626;font-weight:900;'>비교 +{d:,.0f}{pct_s} <span style='color:#dc2626;'>▲</span></span>"
-                return f"<span style='color:#2563eb;font-weight:900;'>비교 {d:,.0f}{pct_s} <span style='color:#2563eb;'>▼</span></span>"
+                    return f"<span style='color:#dc2626;font-weight:900;'>{bi_prefix} +{d:,.0f}{pct_s} <span style='color:#dc2626;'>▲</span></span>"
+                return f"<span style='color:#2563eb;font-weight:900;'>{bi_prefix} {d:,.0f}{pct_s} <span style='color:#2563eb;'>▼</span></span>"
 
             th = [
                 "<div class='vdt-table-container' style='max-height:58vh;'><table class='wow-table'><thead>",
                 f"<tr style='background:#0f172a;color:white;'><th rowspan='2' style='width:22%;border-right:2px solid #94a3b8;'>품목 / 모델<br><span style='font-size:11px;color:#fde047;'>({sh_lbl})</span></th>",
-                f"<th colspan='3' style='background:#475569;border-right:2px solid #94a3b8;'>⬅️ 비교 ({p_disp})</th>",
+                f"<th colspan='3' style='background:#475569;border-right:2px solid #94a3b8;'>⬅️ {bi_prefix} ({p_disp})</th>",
                 f"<th colspan='3' style='background:{'#1e3a8a' if show_c_only else '#065f46'};border-right:2px solid #94a3b8;'>➡️ 조회 ({c_disp})</th>",
                 "<th colspan='3' style='background:#334155;'>📊 비교 및 객단가</th></tr>",
                 "<tr>",
