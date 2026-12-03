@@ -2727,4 +2727,32 @@ if cur_screen == "PROD":
                 "<tr>",
                 "<th class='sub-th'>수량</th><th class='sub-th'>금액</th><th class='sub-th' style='border-right:2px solid #94a3b8;'>비중</th>",
                 "<th class='sub-th'>수량</th><th class='sub-th'>금액</th><th class='sub-th' style='border-right:2px solid #94a3b8;'>비중</th>",
-                "<th class='sub-th'>금액 比</th><th class='sub-th'>수량 比</th><th class='
+                "<th class='sub-th'>금액 比</th><th class='sub-th'>수량 比</th><th class='sub-th'>객단가</th>",
+                "</tr></thead><tbody>"
+            ]
+            for _, r in dp_tbl.iterrows():
+                is_sr = bool(r.get('is_sum_row', False))
+                tr_bg = "background:#fef9c3;border-top:2px solid #ca8a04;" if is_sr else ""
+                pq_s = "-" if r['amt_only'] else f"<b>{r['pq']:,.0f}개</b>"
+                cq_s = "-" if r['amt_only'] else f"<span style='color:#1d4ed8;font-weight:900;font-size:13px;'>{r['cq']:,.0f}개</span>"
+                q_diff = r['cq'] - r['pq']
+                qdiff_s = "-" if r['amt_only'] else (f"<span style='color:#dc2626;'>{q_diff:+,.0f}개 ▲</span>" if q_diff > 0.05 else (f"<span style='color:#2563eb;'>{q_diff:+,.0f}개 ▼</span>" if q_diff < -0.05 else "-"))
+                u_s = "-" if r['amt_only'] else f"<b style='color:#0f172a;font-size:13px;'>{r['cu']:,.0f}만</b>"
+                th.append(
+                    f"<tr style='{tr_bg}'>"
+                    f"<td style='text-align:left;padding:4px 8px;font-weight:900;color:#0f172a;border-right:2px solid #94a3b8;'>{r['item']}</td>"
+                    f"<td class='sub-td' style='text-align:center;'>{pq_s}</td>"
+                    f"<td class='sub-td' style='text-align:right;padding-right:6px;color:#0f172a;font-weight:900;'>{r['pv']:,.0f}</td>"
+                    f"<td class='sub-td' style='text-align:center;border-right:2px solid #94a3b8;color:#0f172a;'><b>{r['psh']:.1f}%</b></td>"
+                    f"<td style='text-align:center;'>{cq_s}</td>"
+                    f"<td style='text-align:right;padding-right:6px;font-weight:900;color:#0f172a;font-size:13px;'>{r['cv']:,.0f}</td>"
+                    f"<td style='text-align:center;border-right:2px solid #94a3b8;'><span style='color:#dc2626;font-weight:900;font-size:13px;'>{r['csh']:.1f}%</span></td>"
+                    f"<td style='text-align:center;background:#f8fafc;'>{_dfm_p(r['cv'], r['pv'])}</td>"
+                    f"<td style='text-align:center;font-weight:900;'>{qdiff_s}</td>"
+                    f"<td style='text-align:center;'>{u_s}</td>"
+                    "</tr>"
+                )
+            th.append("</tbody></table></div>")
+            st.markdown("".join(th), unsafe_allow_html=True)
+        else:
+            st.warning("선택하신 조건에 해당하는 상품 실적이 없습니다.")
