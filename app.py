@@ -26,7 +26,8 @@ default_states = {
     't_avg': False, 't_wd': False, 't_we': False, 't_walk': False, 't_move': False,
     't_est': False, 't_cnt': False, 't_rate': False, 't_unit': False,
     't_onl': False, 't_can': False, 'show_comparison': False,
-    'wow_prev': '전월동일누적분', 'wow_curr': '', 'custom_prev_date': None
+    'wow_prev': '전월동일누적분', 'wow_curr': '', 'custom_prev_date': None,
+    'vdt_ref_date': None
 }
 for key, value in default_states.items():
     if key not in st.session_state:
@@ -120,6 +121,8 @@ css_styles = [
     "#org-buttons + div[data-testid='stHorizontalBlock'] > div:nth-child(9) button[kind='primary'] { background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 100%) !important; color: #052e16 !important; border-bottom: 2px solid #16a34a !important; }",
     ".chart-btn-group { font-size: 11px; font-weight: 800; color: #475569; background: #e2e8f0; border-radius: 4px; padding: 2px 0; text-align: center; margin-bottom: 4px; border: 1px solid #cbd5e1;}",
     ".chart-btn-group-filter { font-size: 11px; font-weight: 900; color: #1e3a8a; background: #dbeafe; border-radius: 4px; padding: 2px 0; text-align: center; margin-bottom: 4px; border: 1px solid #93c5fd;}",
+    ".vdt-compact-metric-btn div.stButton > button { font-size: 10.5px !important; padding: 4px 3px !important; letter-spacing: -0.5px !important; }",
+    ".vdt-reset-btn div.stButton > button { font-size: 11px !important; min-height: 26px !important; padding: 2px 6px !important; background: #fff1f2 !important; color: #be123c !important; border: 1px solid #fda4af !important; border-bottom: 1px solid #fb7185 !important; }",
     "div[role='radiogroup'] label { font-size: 13.5px !important; font-weight: 800 !important; padding: 4px 8px !important; }",
     ".prod-clean-btn div.stButton > button { background: #ffffff !important; color: #0f172a !important; border: 1px solid #e2e8f0 !important; border-bottom: 1px solid #cbd5e1 !important; box-shadow: none !important; }",
     ".prod-clean-btn div.stButton > button[kind='primary'] { background: #fef2f2 !important; color: #b91c1c !important; border: 1px solid #fca5a5 !important; border-bottom: 2px solid #dc2626 !important; }",
@@ -255,7 +258,7 @@ def fetch_sheets():
 
 
 # ==============================================================================
-# 1부: 기존 VDT 실적관리 코드 (그대로 유지 + 주간 조회 시 매출 제외 / 계약액·견적건·계약건 반영)
+# 1부: 기존 VDT 실적관리 코드 + 조회일 양방향 동기화 + 버튼 글자 보정 + 초기화 버튼
 # ==============================================================================
 if cur_screen == "VDT":
     with st.spinner("🚀 최신 일보 데이터를 초고속으로 스캔하고 있습니다..."):
@@ -281,21 +284,64 @@ if cur_screen == "VDT":
     max_date_in_sheet = available_dates[-1] if available_dates else current_date.date()
     min_date_in_sheet = available_dates[0] if available_dates else None
 
+    if st.session_state.get('vdt_ref_date') is None:
+        st.session_state['vdt_ref_date'] = max_date_in_sheet
+    if min_date_in_sheet and st.session_state['vdt_ref_date'] < min_date_in_sheet:
+        st.session_state['vdt_ref_date'] = min_date_in_sheet
+    if st.session_state['vdt_ref_date'] > current_date.date():
+        st.session_state['vdt_ref_date'] = current_date.date()
+
     is_weekly_selected = "▪️" in str(st.session_state.get('wow_curr', ''))
+
+    def _sync_vdt_date_from_top():
+        chosen = st.session_state['vdt_cal_top']
+        st.session_state['vdt_ref_date'] = chosen
+        st.session_state['vdt_cal_inline'] = chosen
+        if "▪️" not in str(st.session_state.get('wow_curr', '')):
+            st.session_state['wow_curr'] = f"[{chosen.month}/{chosen.day}일]당월누적"
+
+    def _sync_vdt_date_from_inline():
+        chosen = st.session_state['vdt_cal_inline']
+        st.session_state['vdt_ref_date'] = chosen
+        st.session_state['vdt_cal_top'] = chosen
+        if "▪️" not in str(st.session_state.get('wow_curr', '')):
+            st.session_state['wow_curr'] = f"[{chosen.month}/{chosen.day}일]당월누적"
+
+    def _on_vdt_curr_change():
+        cur_v = st.session_state.get('wow_curr', '')
+        m_mtd = re.match(r'^\[(\d{1,2})/(\d{1,2})일\]당월누적$', str(cur_v))
+        if m_mtd:
+            mm, dd = int(m_mtd.group(1)), int(m_mtd.group(2))
+            base_y = st.session_state.get('vdt_ref_date', max_date_in_sheet).year
+            last_d = calendar.monthrange(base_y, mm)[1]
+            cand_dt = datetime(base_y, mm, min(dd, last_d)).date()
+            if min_date_in_sheet and cand_dt < min_date_in_sheet:
+                cand_dt = min_date_in_sheet
+            if cand_dt > current_date.date():
+                cand_dt = current_date.date()
+            st.session_state['vdt_ref_date'] = cand_dt
+            st.session_state['vdt_cal_top'] = cand_dt
+            st.session_state['vdt_cal_inline'] = cand_dt
+
+    st.session_state['vdt_cal_top'] = st.session_state['vdt_ref_date']
+    st.session_state['vdt_cal_inline'] = st.session_state['vdt_ref_date']
 
     c_cal1, c_cal2 = st.columns([10, 2])
     with c_cal2:
         st.markdown("<div style='font-size:13px; font-weight:900; color:#1e293b; margin-bottom:4px;'>조회 기준일 선택 📅</div>", unsafe_allow_html=True)
         selected_date = st.date_input(
             "기준일",
-            value=max_date_in_sheet,
             min_value=min_date_in_sheet,
             max_value=current_date.date(),
             disabled=is_weekly_selected,
+            key="vdt_cal_top",
+            on_change=_sync_vdt_date_from_top,
             label_visibility="collapsed"
         )
         if is_weekly_selected:
             st.markdown("<div style='font-size:11px; color:#ef4444; margin-top:2px; font-weight:bold;'>🔒 주간 실적 조회 중 (달력 잠김)</div>", unsafe_allow_html=True)
+
+    selected_date = st.session_state['vdt_ref_date']
 
     default_custom_prev = get_prev_month_date(selected_date, 1)
     if min_date_in_sheet and default_custom_prev < min_date_in_sheet:
@@ -318,7 +364,9 @@ if cur_screen == "VDT":
     all_normal_options = list(reversed(trend_labels))
     curr_options = curr_mtd_options + all_normal_options
 
-    if not st.session_state.get('wow_curr') or str(st.session_state.get('wow_curr')).endswith("당월누적"):
+    if not st.session_state.get('wow_curr') or (str(st.session_state.get('wow_curr')).endswith("당월누적") and st.session_state.get('wow_curr') != curr_mtd_label):
+        st.session_state['wow_curr'] = curr_mtd_label
+    elif st.session_state.get('wow_curr') not in curr_options:
         st.session_state['wow_curr'] = curr_mtd_label
 
     custom_prev_dt_val = st.session_state['custom_prev_date']
@@ -924,9 +972,13 @@ if cur_screen == "VDT":
                 st.session_state['view_target'] = st.session_state['hc_selector']
 
         def sync_prev_from_org(): st.session_state['wow_prev'] = st.session_state['wow_prev_org']
-        def sync_curr_from_org(): st.session_state['wow_curr'] = st.session_state['wow_curr_org']
+        def sync_curr_from_org():
+            st.session_state['wow_curr'] = st.session_state['wow_curr_org']
+            _on_vdt_curr_change()
         def sync_prev_from_hc(): st.session_state['wow_prev'] = st.session_state['wow_prev_hc']
-        def sync_curr_from_hc(): st.session_state['wow_curr'] = st.session_state['wow_curr_hc']
+        def sync_curr_from_hc():
+            st.session_state['wow_curr'] = st.session_state['wow_curr_hc']
+            _on_vdt_curr_change()
         def sync_custom_dt_from_org(): st.session_state['custom_prev_date'] = st.session_state['custom_prev_dt_org']
         def sync_custom_dt_from_hc(): st.session_state['custom_prev_date'] = st.session_state['custom_prev_dt_hc']
 
@@ -950,6 +1002,7 @@ if cur_screen == "VDT":
         st.session_state['wow_curr_org'] = st.session_state['wow_curr_hc'] = sel_curr
         st.session_state['wow_prev_org'] = st.session_state['wow_prev_hc'] = sel_prev
         st.session_state['custom_prev_dt_org'] = st.session_state['custom_prev_dt_hc'] = st.session_state['custom_prev_date']
+        st.session_state['vdt_cal_inline'] = st.session_state['vdt_ref_date']
 
         vt = st.session_state['view_target']
         is_custom_prev_active = (sel_prev == custom_mtd_opt_label)
@@ -1099,22 +1152,34 @@ if cur_screen == "VDT":
                     )
             st.markdown('</div>', unsafe_allow_html=True)
 
-            q_cols = st.columns([2.2, 3.1, 1.8, 4.9]) if is_custom_prev_active else st.columns([2.2, 4.9, 4.9])
-            with q_cols[0]: st.markdown("<div style='text-align:center; padding-top:28px; font-weight:900; color:#1e293b; font-size:14px;'>📅 기간 비교 선택 ➡️</div>", unsafe_allow_html=True)
-            with q_cols[1]:
-                st.markdown("<div style='font-size:14px; font-weight:900; color:#64748b; margin-bottom:4px;'>⬅️ (비교 대상)</div>", unsafe_allow_html=True)
-                st.selectbox("비교 기준(조직)", options=prev_options, index=prev_options.index(sel_prev), key="wow_prev_org", on_change=sync_prev_from_org, label_visibility="collapsed")
+            # VDT 기간 비교 줄 + 조회일 달력 나란히 배치(양방향 동기화)
             if is_custom_prev_active:
+                q_cols = st.columns([1.8, 2.7, 1.6, 3.6, 2.3])
+                with q_cols[0]: st.markdown("<div style='text-align:center; padding-top:26px; font-weight:900; color:#1e293b; font-size:13.5px;'>📅 기간 비교 ➡️</div>", unsafe_allow_html=True)
+                with q_cols[1]:
+                    st.markdown("<div style='font-size:13px; font-weight:900; color:#64748b; margin-bottom:4px;'>⬅️ (비교 대상)</div>", unsafe_allow_html=True)
+                    st.selectbox("비교 기준(조직)", options=prev_options, index=prev_options.index(sel_prev), key="wow_prev_org", on_change=sync_prev_from_org, label_visibility="collapsed")
                 with q_cols[2]:
-                    st.markdown("<div style='font-size:13px; font-weight:900; color:#2563eb; margin-bottom:4px;'>📌 비교 기준일 지정</div>", unsafe_allow_html=True)
+                    st.markdown("<div style='font-size:12.5px; font-weight:900; color:#2563eb; margin-bottom:4px;'>📌 비교일 지정</div>", unsafe_allow_html=True)
                     st.date_input("비교 날짜 지정(조직)", min_value=min_date_in_sheet, max_value=current_date.date(), key="custom_prev_dt_org", on_change=sync_custom_dt_from_org, label_visibility="collapsed")
                 with q_cols[3]:
-                    st.markdown("<div style='font-size:14px; font-weight:900; color:#dc2626; margin-bottom:4px;'>➡️ (조회 기준)</div>", unsafe_allow_html=True)
+                    st.markdown("<div style='font-size:13px; font-weight:900; color:#dc2626; margin-bottom:4px;'>➡️ (조회 기준)</div>", unsafe_allow_html=True)
                     st.selectbox("조회 기준(조직)", options=curr_options, index=curr_options.index(sel_curr), key="wow_curr_org", on_change=sync_curr_from_org, label_visibility="collapsed")
+                with q_cols[4]:
+                    st.markdown("<div style='font-size:12.5px; font-weight:900; color:#0f172a; margin-bottom:4px;'>📅 조회일 달력</div>", unsafe_allow_html=True)
+                    st.date_input("조회일(조직)", min_value=min_date_in_sheet, max_value=current_date.date(), disabled=is_weekly_selected, key="vdt_cal_inline", on_change=_sync_vdt_date_from_inline, label_visibility="collapsed")
             else:
+                q_cols = st.columns([1.8, 3.8, 3.8, 2.6])
+                with q_cols[0]: st.markdown("<div style='text-align:center; padding-top:26px; font-weight:900; color:#1e293b; font-size:13.5px;'>📅 기간 비교 ➡️</div>", unsafe_allow_html=True)
+                with q_cols[1]:
+                    st.markdown("<div style='font-size:13px; font-weight:900; color:#64748b; margin-bottom:4px;'>⬅️ (비교 대상)</div>", unsafe_allow_html=True)
+                    st.selectbox("비교 기준(조직)", options=prev_options, index=prev_options.index(sel_prev), key="wow_prev_org", on_change=sync_prev_from_org, label_visibility="collapsed")
                 with q_cols[2]:
-                    st.markdown("<div style='font-size:14px; font-weight:900; color:#dc2626; margin-bottom:4px;'>➡️ (조회 기준)</div>", unsafe_allow_html=True)
+                    st.markdown("<div style='font-size:13px; font-weight:900; color:#dc2626; margin-bottom:4px;'>➡️ (조회 기준)</div>", unsafe_allow_html=True)
                     st.selectbox("조회 기준(조직)", options=curr_options, index=curr_options.index(sel_curr), key="wow_curr_org", on_change=sync_curr_from_org, label_visibility="collapsed")
+                with q_cols[3]:
+                    st.markdown("<div style='font-size:12.5px; font-weight:900; color:#0f172a; margin-bottom:4px;'>📅 조회일 달력</div>", unsafe_allow_html=True)
+                    st.date_input("조회일(조직)", min_value=min_date_in_sheet, max_value=current_date.date(), disabled=is_weekly_selected, key="vdt_cal_inline", on_change=_sync_vdt_date_from_inline, label_visibility="collapsed")
 
         with tab_hc:
             all_hc_rows = [(r[('기본정보','대리점','대리점')], r[('기본정보','HC명','HC명')]) for _, r in final_df.iterrows() if r[('기본정보','HC명','HC명')] not in ["🌟 총계","합계","상권합계"] and r[('기본정보','HC명','HC명')] not in EXCLUDED_HCS]
@@ -1294,14 +1359,26 @@ if cur_screen == "VDT":
                 st.session_state[other] = False
                 if not any(st.session_state[k] for k in metric_toggle_keys): st.session_state['t_amt'] = True
 
+        def reset_vdt_chart_filters():
+            st.session_state['t_amt'] = True
+            for k_m in ['t_sales', 't_next', 't_avg', 't_wd', 't_we', 't_walk', 't_move', 't_est', 't_cnt', 't_rate', 't_unit', 't_onl', 't_can']:
+                st.session_state[k_m] = False
+            st.session_state['show_comparison'] = False
+
         prev_short, curr_short = short_period_name(prev_disp_label), short_period_name(sel_curr)
-        t_c1, t_c2, t_c3 = st.columns([4.4, 4.4, 1.2])
+        t_c1, t_c2, t_c3 = st.columns([4.5, 4.3, 1.2])
         with t_c1:
             badge = ""
             if st.session_state['t_wd']: badge += " <span style='background:#dbeafe;color:#1d4ed8;padding:2px 7px;border-radius:6px;font-size:12px;'>⚡ 주중</span>"
             elif st.session_state['t_we']: badge += " <span style='background:#fee2e2;color:#dc2626;padding:2px 7px;border-radius:6px;font-size:12px;'>⚡ 주말</span>"
             if st.session_state['show_comparison']: badge += f" <span style='background:#fef08a;color:#854d0e;padding:2px 7px;border-radius:6px;font-size:12px;'>📊 {prev_short} vs {curr_short}</span>"
-            st.markdown(f"<h4>📈 {ct} 실적 추이 그래프{badge}</h4>", unsafe_allow_html=True)
+            h_col1, h_col2 = st.columns([8.2, 1.8])
+            with h_col1:
+                st.markdown(f"<div style='padding-top:3px;'><h4>📈 {ct} 실적 추이 그래프{badge}</h4></div>", unsafe_allow_html=True)
+            with h_col2:
+                st.markdown('<div class="vdt-reset-btn">', unsafe_allow_html=True)
+                st.button("↺ 초기화", key="vdt_chart_reset_btn", on_click=reset_vdt_chart_filters, use_container_width=True)
+                st.markdown('</div>', unsafe_allow_html=True)
         with t_c2:
             vm = st.radio("보기 기준", ["주간 추이 (최근 8주)", "월간 누적 추이", "🔥 최근 4주"], horizontal=True, label_visibility="collapsed", key='view_mode_selector')
         with t_c3:
@@ -1340,15 +1417,17 @@ if cur_screen == "VDT":
             elif "대리점" in vt: sd = [trend_pack[pack_key]['dlr'].get(data_key, {lbl: empty_s for lbl in la} if is_m else [empty_s]*8)[l if is_m else trend_labels.index(l)] for l in la]
             else: sd = [trend_pack[pack_key]['hc'].get(data_key, {lbl: empty_s for lbl in la} if is_m else [empty_s]*8)[l if is_m else trend_labels.index(l)] for l in la]
 
-            g_c1, g_c2, g_c3, g_c4 = st.columns([4.2, 4.4, 1.7, 2.1])
+            g_c1, g_c2, g_c3, g_c4 = st.columns([4.6, 4.0, 1.7, 2.1])
             with g_c1:
                 st.markdown("<div class='chart-btn-group'>💰 재무 지표</div>", unsafe_allow_html=True)
-                c1, c2, c3, c4, c5 = st.columns(5)
+                st.markdown('<div class="vdt-compact-metric-btn">', unsafe_allow_html=True)
+                c1, c2, c3, c4, c5 = st.columns([0.85, 1.15, 1.1, 1.05, 0.95])
                 with c1: st.button("✅ 계약액" if st.session_state['t_amt'] else "계약액", on_click=toggle_state, args=('t_amt',), use_container_width=True, type="primary" if st.session_state['t_amt'] else "secondary")
                 with c2: st.button("✅ 당월매출순증분" if st.session_state['t_sales'] else "당월매출순증분", on_click=toggle_state, args=('t_sales',), use_container_width=True, type="primary" if st.session_state['t_sales'] else "secondary")
                 with c3: st.button("✅ 이월매출(순증분)" if st.session_state['t_next'] else "이월매출(순증분)", on_click=toggle_state, args=('t_next',), use_container_width=True, type="primary" if st.session_state['t_next'] else "secondary")
                 with c4: st.button("✅ 온라인(순증분)" if st.session_state['t_onl'] else "온라인(순증분)", on_click=toggle_state, args=('t_onl',), use_container_width=True, type="primary" if st.session_state['t_onl'] else "secondary")
                 with c5: st.button("✅ 평균(계약)" if st.session_state['t_avg'] else "평균(계약)", on_click=toggle_state, args=('t_avg',), use_container_width=True, type="primary" if st.session_state['t_avg'] else "secondary")
+                st.markdown('</div>', unsafe_allow_html=True)
             with g_c2:
                 st.markdown("<div class='chart-btn-group-filter'>⚡ 최상위 필터 (주중/주말) & 채널</div>", unsafe_allow_html=True)
                 c1, c2, c3, c4 = st.columns([1.3, 1.3, 0.7, 0.7])
@@ -1493,7 +1572,7 @@ if cur_screen == "VDT":
 
 
 # ==============================================================================
-# 2부: 상품 종합관리 화면 (1~5번 요청사항 반영)
+# 2부: 상품 종합관리 화면 (달력-조회기준 연동 + 1~5번 개선 반영)
 # ==============================================================================
 if cur_screen == "PROD":
     PROD_CAT1_9 = [
@@ -1961,8 +2040,16 @@ if cur_screen == "PROD":
             st.session_state['p_ref_date'] = p_max_d
         if st.session_state['p_ref_date'] < p_min_d: st.session_state['p_ref_date'] = p_min_d
         if st.session_state['p_ref_date'] > p_max_d: st.session_state['p_ref_date'] = p_max_d
-        ref_dt = st.session_state['p_ref_date']
 
+        if 'p_custom_curr_dt' not in st.session_state:
+            st.session_state['p_custom_curr_dt'] = st.session_state['p_ref_date']
+
+        def _sync_prod_cal_to_curr():
+            chosen_d = st.session_state['p_custom_curr_dt']
+            st.session_state['p_ref_date'] = chosen_d
+            st.session_state['p_curr'] = f"[{chosen_d.month}/{chosen_d.day}일]당월누적"
+
+        ref_dt = st.session_state['p_ref_date']
         ref_curr_mtd = f"[{ref_dt.month}/{ref_dt.day}일]당월누적"
         ref_mtd_opts = [ref_curr_mtd, "전월동일누적분", "전전월동일누적분", "전년동일누적분"]
         ref_custom_opt = "📅 날짜 직접 선택 (해당월 누적)"
@@ -2003,14 +2090,28 @@ if cur_screen == "PROD":
         }.items():
             if pk not in st.session_state: st.session_state[pk] = pv_i
 
-        if st.session_state['p_curr'] not in p_curr_opts:
+        if str(st.session_state.get('p_curr', '')).endswith("당월누적") and st.session_state.get('p_curr') != ref_curr_mtd:
+            st.session_state['p_curr'] = ref_curr_mtd
+        elif st.session_state['p_curr'] not in p_curr_opts:
             st.session_state['p_curr'] = p_curr_opts[0]
         if st.session_state['p_prev'] not in p_prev_opts:
             st.session_state['p_prev'] = p_prev_opts[0]
 
         def _on_p_curr_change():
             cur_v = st.session_state['p_curr']
-            if "[월마감]" in str(cur_v) and cur_v in p_m_lbls:
+            m_mtd_p = re.match(r'^\[(\d{1,2})/(\d{1,2})일\]당월누적$', str(cur_v))
+            if m_mtd_p:
+                mm, dd = int(m_mtd_p.group(1)), int(m_mtd_p.group(2))
+                base_y = st.session_state.get('p_ref_date', p_max_d).year
+                last_d = calendar.monthrange(base_y, mm)[1]
+                cand_d = datetime(base_y, mm, min(dd, last_d)).date()
+                if cand_d < p_min_d: cand_d = p_min_d
+                if cand_d > p_max_d: cand_d = p_max_d
+                st.session_state['p_ref_date'] = cand_d
+                st.session_state['p_custom_curr_dt'] = cand_d
+                if "전월동일누적분" in p_prev_opts:
+                    st.session_state['p_prev'] = "전월동일누적분"
+            elif "[월마감]" in str(cur_v) and cur_v in p_m_lbls:
                 idx_m = p_m_lbls.index(cur_v)
                 if idx_m + 1 < len(p_m_lbls) and p_m_lbls[idx_m + 1] in p_prev_opts:
                     st.session_state['p_prev'] = p_m_lbls[idx_m + 1]
@@ -2019,9 +2120,6 @@ if cur_screen == "PROD":
                 idx_w = rev_wk.index(cur_v)
                 if idx_w + 1 < len(rev_wk) and rev_wk[idx_w + 1] in p_prev_opts:
                     st.session_state['p_prev'] = rev_wk[idx_w + 1]
-            elif cur_v in ref_mtd_opts:
-                if "전월동일누적분" in p_prev_opts:
-                    st.session_state['p_prev'] = "전월동일누적분"
 
         def _psv(t): st.session_state['p_view_target'] = t; st.session_state['p_hc_selector'] = '✨ 인원별 상세 실적 (선택하세요)'
         def _poh():
@@ -2067,7 +2165,7 @@ if cur_screen == "PROD":
                 p_sc = st.selectbox("조회", p_curr_opts, index=p_curr_opts.index(st.session_state['p_curr']), key="p_curr", on_change=_on_p_curr_change, label_visibility="collapsed")
             with cols_q[4]:
                 st.markdown("<div style='color:#0f172a;font-size:12px;font-weight:800;margin-bottom:4px;'>📅 조회일 달력</div>", unsafe_allow_html=True)
-                p_qdt = st.date_input("조회일", value=st.session_state['p_custom_curr_dt'], min_value=p_min_d, max_value=p_max_d, key="p_custom_curr_dt", label_visibility="collapsed")
+                p_qdt = st.date_input("조회일", min_value=p_min_d, max_value=p_max_d, key="p_custom_curr_dt", on_change=_sync_prod_cal_to_curr, label_visibility="collapsed")
         else:
             p_cdt = st.session_state['p_custom_prev_dt']
             cols_q = st.columns([1.6, 3.8, 4.0, 2.6])
@@ -2081,20 +2179,12 @@ if cur_screen == "PROD":
                 p_sc = st.selectbox("조회", p_curr_opts, index=p_curr_opts.index(st.session_state['p_curr']), key="p_curr", on_change=_on_p_curr_change, label_visibility="collapsed")
             with cols_q[3]:
                 st.markdown("<div style='color:#0f172a;font-size:12px;font-weight:800;margin-bottom:4px;'>📅 조회일 달력</div>", unsafe_allow_html=True)
-                p_qdt = st.date_input("조회일", value=st.session_state['p_custom_curr_dt'], min_value=p_min_d, max_value=p_max_d, key="p_custom_curr_dt", label_visibility="collapsed")
-
-        prev_qdt = st.session_state.get('_prev_p_custom_curr_dt', ref_dt)
-        if p_qdt != prev_qdt:
-            st.session_state['_prev_p_custom_curr_dt'] = p_qdt
-            st.session_state['p_use_custom_curr_dt'] = (p_qdt != ref_dt)
-        elif p_sc != ref_curr_mtd:
-            st.session_state['p_use_custom_curr_dt'] = False
+                p_qdt = st.date_input("조회일", min_value=p_min_d, max_value=p_max_d, key="p_custom_curr_dt", on_change=_sync_prod_cal_to_curr, label_visibility="collapsed")
 
         def _rng(lbl, custom_d=None):
             if lbl == ref_curr_mtd:
-                if custom_d is not None and st.session_state.get('p_use_custom_curr_dt', False):
-                    return custom_d.replace(day=1), custom_d
-                return ref_dt.replace(day=1), ref_dt
+                d_use = custom_d if custom_d is not None else ref_dt
+                return d_use.replace(day=1), d_use
             if lbl == "전월동일누적분": d = get_prev_month_date(ref_dt, 1); return d.replace(day=1), d
             if lbl == "전전월동일누적분": d = get_prev_month_date(ref_dt, 2); return d.replace(day=1), d
             if lbl == "전년동일누적분":
@@ -2110,7 +2200,7 @@ if cur_screen == "PROD":
         ps_d, pe_d = _rng(p_sp)
         cs_d, ce_d = _rng(p_sc, p_qdt)
         p_disp = f"[{p_cdt.month}/{p_cdt.day}일]지정누적" if p_sp == ref_custom_opt else str(p_sp)
-        c_disp = f"[{p_qdt.month}/{p_qdt.day}일]지정누적" if (p_sc == ref_curr_mtd and st.session_state.get('p_use_custom_curr_dt', False)) else str(p_sc)
+        c_disp = str(p_sc)
 
         def _build_prev_short(curr_lbl, prev_lbl):
             c_txt = str(curr_lbl)
