@@ -120,8 +120,8 @@ css_styles = [
     "#org-buttons + div[data-testid='stHorizontalBlock'] > div:nth-child(9) button { background-color: #f0fdf4 !important; border-color: #bbf7d0 !important; color: #16a34a !important; border-bottom: 2px solid #86efac !important; }",
     "#org-buttons + div[data-testid='stHorizontalBlock'] > div:nth-child(9) button[kind='primary'] { background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 100%) !important; color: #052e16 !important; border-bottom: 2px solid #16a34a !important; }",
     ".chart-btn-group { font-size: 11px; font-weight: 800; color: #475569; background: #e2e8f0; border-radius: 4px; padding: 2px 0; text-align: center; margin-bottom: 4px; border: 1px solid #cbd5e1;}",
-    ".chart-btn-group-filter { font-size: 11px; font-weight: 900; color: #1e3a8a; background: #dbeafe; border-radius: 4px; padding: 2px 0; text-align: center; margin-bottom: 4px; border: 1px solid #93c5fd;}",
-    ".vdt-compact-metric-btn div.stButton > button { font-size: 10px !important; padding: 4px 2px !important; letter-spacing: -0.6px !important; }",
+    ".vdt-compact-metric-btn div.stButton > button { font-size: 11px !important; padding: 4px 4px !important; min-height: 34px !important; letter-spacing: -0.4px !important; }",
+    ".vdt-reset-btn div.stButton > button { font-size: 11px !important; min-height: 26px !important; height: 26px !important; padding: 1px 7px !important; background: #fff1f2 !important; color: #be123c !important; border: 1px solid #fda4af !important; border-bottom: 1px solid #fb7185 !important; }",
     ".vdt-reset-btn div.stButton > button { font-size: 11px !important; min-height: 26px !important; padding: 2px 6px !important; background: #fff1f2 !important; color: #be123c !important; border: 1px solid #fda4af !important; border-bottom: 1px solid #fb7185 !important; }",
     "div[role='radiogroup'] label { font-size: 13.5px !important; font-weight: 800 !important; padding: 4px 8px !important; }",
     ".prod-clean-btn div.stButton > button { background: #ffffff !important; color: #0f172a !important; border: 1px solid #e2e8f0 !important; border-bottom: 1px solid #cbd5e1 !important; box-shadow: none !important; }",
@@ -1366,17 +1366,17 @@ if cur_screen == "VDT":
             st.session_state['show_comparison'] = False
 
         prev_short, curr_short = short_period_name(prev_disp_label), short_period_name(sel_curr)
-        t_c1, t_c2, t_c3 = st.columns([4.7, 4.1, 1.2])
+        t_c1, t_c2, t_c3 = st.columns([4.6, 4.2, 1.2])
         with t_c1:
             badge = ""
             if st.session_state['t_wd']: badge += " <span style='background:#dbeafe;color:#1d4ed8;padding:2px 7px;border-radius:6px;font-size:12px;'>⚡ 주중</span>"
             elif st.session_state['t_we']: badge += " <span style='background:#fee2e2;color:#dc2626;padding:2px 7px;border-radius:6px;font-size:12px;'>⚡ 주말</span>"
             if st.session_state['show_comparison']: badge += f" <span style='background:#fef08a;color:#854d0e;padding:2px 7px;border-radius:6px;font-size:12px;'>📊 {prev_short} vs {curr_short}</span>"
-            h_col1, h_col2 = st.columns([7.8, 2.2])
+            h_col1, h_col2 = st.columns([5.8, 4.2])
             with h_col1:
-                st.markdown(f"<div style='display:flex;align-items:center;padding-top:4px;white-space:nowrap;'><h4>📈 {ct} 실적 추이 그래프{badge}</h4></div>", unsafe_allow_html=True)
+                st.markdown(f"<div style='display:flex;align-items:center;padding-top:5px;white-space:nowrap;'><h4>📈 {ct} 실적 추이 그래프{badge}</h4></div>", unsafe_allow_html=True)
             with h_col2:
-                st.markdown('<div class="vdt-reset-btn" style="padding-top:2px;">', unsafe_allow_html=True)
+                st.markdown('<div class="vdt-reset-btn" style="padding-top:4px;max-width:74px;">', unsafe_allow_html=True)
                 st.button("↺ 초기화", key="vdt_chart_reset_btn", on_click=reset_vdt_chart_filters, use_container_width=True)
                 st.markdown('</div>', unsafe_allow_html=True)
         with t_c2:
@@ -1417,7 +1417,7 @@ if cur_screen == "VDT":
             elif "대리점" in vt: sd = [trend_pack[pack_key]['dlr'].get(data_key, {lbl: empty_s for lbl in la} if is_m else [empty_s]*8)[l if is_m else trend_labels.index(l)] for l in la]
             else: sd = [trend_pack[pack_key]['hc'].get(data_key, {lbl: empty_s for lbl in la} if is_m else [empty_s]*8)[l if is_m else trend_labels.index(l)] for l in la]
 
-            g_c1, g_c2, g_c3, g_c4 = st.columns([5.1, 3.5, 1.7, 2.1])
+            g_c1, g_c2, g_c3, g_c4 = st.columns([4.8, 3.8, 1.7, 2.1])
             with g_c1:
                 st.markdown("<div class='chart-btn-group'>💰 재무 지표</div>", unsafe_allow_html=True)
                 st.markdown('<div class="vdt-compact-metric-btn">', unsafe_allow_html=True)
@@ -1430,22 +1430,28 @@ if cur_screen == "VDT":
                 st.markdown('</div>', unsafe_allow_html=True)
             with g_c2:
                 st.markdown("<div class='chart-btn-group-filter'>⚡ 최상위 필터 (주중/주말) & 채널</div>", unsafe_allow_html=True)
+                st.markdown('<div class="vdt-compact-metric-btn">', unsafe_allow_html=True)
                 c1, c2, c3, c4 = st.columns([1.3, 1.3, 0.7, 0.7])
                 with c1: st.button("✅ 최상위 주중" if st.session_state['t_wd'] else "최상위 주중", on_click=toggle_day_filter, args=('t_wd',), use_container_width=True, type="primary" if st.session_state['t_wd'] else "secondary")
                 with c2: st.button("✅ 최상위 주말" if st.session_state['t_we'] else "최상위 주말", on_click=toggle_day_filter, args=('t_we',), use_container_width=True, type="primary" if st.session_state['t_we'] else "secondary")
                 with c3: st.button("✅ 워크인" if st.session_state['t_walk'] else "워크인", on_click=toggle_state, args=('t_walk',), use_container_width=True, type="primary" if st.session_state['t_walk'] else "secondary")
                 with c4: st.button("✅ 입주" if st.session_state['t_move'] else "입주", on_click=toggle_state, args=('t_move',), use_container_width=True, type="primary" if st.session_state['t_move'] else "secondary")
+                st.markdown('</div>', unsafe_allow_html=True)
             with g_c3:
                 st.markdown("<div class='chart-btn-group'>📝 건수 지표</div>", unsafe_allow_html=True)
+                st.markdown('<div class="vdt-compact-metric-btn">', unsafe_allow_html=True)
                 c1, c2 = st.columns(2)
                 with c1: st.button("✅ 견적건" if st.session_state['t_est'] else "견적건", on_click=toggle_state, args=('t_est',), use_container_width=True, type="primary" if st.session_state['t_est'] else "secondary")
                 with c2: st.button("✅ 계약건" if st.session_state['t_cnt'] else "계약건", on_click=toggle_state, args=('t_cnt',), use_container_width=True, type="primary" if st.session_state['t_cnt'] else "secondary")
+                st.markdown('</div>', unsafe_allow_html=True)
             with g_c4:
                 st.markdown("<div class='chart-btn-group'>📊 효율 지표</div>", unsafe_allow_html=True)
+                st.markdown('<div class="vdt-compact-metric-btn">', unsafe_allow_html=True)
                 c1, c2, c3 = st.columns(3)
                 with c1: st.button("✅ 계약률" if st.session_state['t_rate'] else "계약률", on_click=toggle_state, args=('t_rate',), use_container_width=True, type="primary" if st.session_state['t_rate'] else "secondary")
                 with c2: st.button("✅ 객단가" if st.session_state['t_unit'] else "객단가", on_click=toggle_state, args=('t_unit',), use_container_width=True, type="primary" if st.session_state['t_unit'] else "secondary")
                 with c3: st.button("✅ 취소액" if st.session_state['t_can'] else "취소액", on_click=toggle_state, args=('t_can',), use_container_width=True, type="primary" if st.session_state['t_can'] else "secondary")
+                st.markdown('</div>', unsafe_allow_html=True)
 
             y_a = [w.get('amt', 0)/100000 for w in sd]
             y_s = [w.get('sales', 0)/100000 for w in sd]
