@@ -255,7 +255,7 @@ def fetch_sheets():
 
 
 # ==============================================================================
-# 1부: 기존 VDT 실적관리 코드 (그대로 유지 + 클릭 연동 도형/차트 추가)
+# 1부: 기존 VDT 실적관리 코드 (그대로 유지 + 주간 조회 시 매출 제외 / 계약액·견적건·계약건 반영)
 # ==============================================================================
 if cur_screen == "VDT":
     with st.spinner("🚀 최신 일보 데이터를 초고속으로 스캔하고 있습니다..."):
@@ -953,6 +953,7 @@ if cur_screen == "VDT":
 
         vt = st.session_state['view_target']
         is_custom_prev_active = (sel_prev == custom_mtd_opt_label)
+        is_week_query = ("▪️" in str(sel_curr))
 
         tab_org, tab_hc = st.tabs(["🏢 조직별 비교 (전체·상권·대리점)", "👤 인원별 비교 (영업사원)"])
 
@@ -971,7 +972,6 @@ if cur_screen == "VDT":
                     else:
                         st.button(f"✅ {lbl.replace('I ', '')}" if vt == tgt else lbl, key=f"btn_org_{idx}", type=btn_type(tgt), on_click=set_view, args=(tgt,), use_container_width=True)
 
-            # 클릭 가능한 조직별 핵심 지표 도형/바 차트 + 클릭 연동 카드
             def _get_org_kpis(tgt_label):
                 if tgt_label == "충청호남팀 전체":
                     d_k = "tot"
@@ -986,20 +986,21 @@ if cur_screen == "VDT":
                     w_i = trend_labels.index(sel_curr)
                     if tgt_label == "충청호남팀 전체": p_d = trend_pack['W']['tot'][w_i]
                     elif tgt_label in ["충청팀 통합", "호남팀 통합"]: p_d = trend_pack['W']['reg'][d_k][w_i]
-                    else: p_d = trend_pack['W']['dlr'].get(d_k, {'amt':0,'sales':0,'est':0})[w_i]
+                    else: p_d = trend_pack['W']['dlr'].get(d_k, [{'amt':0,'sales':0,'est':0,'cnt':0}]*8)[w_i]
                 elif sel_curr in month_labels:
                     if tgt_label == "충청호남팀 전체": p_d = trend_pack['M']['tot'][sel_curr]
                     elif tgt_label in ["충청팀 통합", "호남팀 통합"]: p_d = trend_pack['M']['reg'][d_k][sel_curr]
-                    else: p_d = trend_pack['M']['dlr'].get(d_k, {}) .get(sel_curr, {'amt':0,'sales':0,'est':0})
+                    else: p_d = trend_pack['M']['dlr'].get(d_k, {}).get(sel_curr, {'amt':0,'sales':0,'est':0,'cnt':0})
                 else:
                     if tgt_label == "충청호남팀 전체": p_d = trend_pack['MTD']['tot'][sel_curr]
                     elif tgt_label in ["충청팀 통합", "호남팀 통합"]: p_d = trend_pack['MTD']['reg'][d_k][sel_curr]
-                    else: p_d = trend_pack['MTD']['dlr'].get(d_k, {}).get(sel_curr, {'amt':0,'sales':0,'est':0})
+                    else: p_d = trend_pack['MTD']['dlr'].get(d_k, {}).get(sel_curr, {'amt':0,'sales':0,'est':0,'cnt':0})
 
                 amt_b = float(p_d.get('amt', 0.0)) / 100000.0
                 sales_b = float(p_d.get('sales', 0.0)) / 100000.0
                 est_cnt = float(p_d.get('est', 0.0))
-                return amt_b, sales_b, est_cnt
+                cnt_val = float(p_d.get('cnt', 0.0))
+                return amt_b, sales_b, est_cnt, cnt_val
 
             org_card_items = [
                 ("전체통합", "충청호남팀 전체"),
@@ -1016,8 +1017,8 @@ if cur_screen == "VDT":
 
             kpi_rows = []
             for s_lbl, f_tgt in org_card_items:
-                a_b, s_b, e_c = _get_org_kpis(f_tgt)
-                kpi_rows.append({"short": s_lbl, "target": f_tgt, "amt_b": a_b, "sales_b": s_b, "est": e_c})
+                a_b, s_b, e_c, c_v = _get_org_kpis(f_tgt)
+                kpi_rows.append({"short": s_lbl, "target": f_tgt, "amt_b": a_b, "sales_b": s_b, "est": e_c, "cnt": c_v})
 
             df_org_kpi = pd.DataFrame(kpi_rows)
             fig_org_bar = go.Figure()
@@ -1032,22 +1033,29 @@ if cur_screen == "VDT":
                 customdata=df_org_kpi["target"],
                 hovertemplate="<b>%{x}</b><br>계약액: %{y:.2f}억<extra></extra>"
             ))
-            fig_org_bar.add_trace(go.Bar(
-                name="매출액(억)",
-                x=df_org_kpi["short"],
-                y=df_org_kpi["sales_b"],
-                marker_color="#0d9488",
-                text=[f"{v:.2f}억" for v in df_org_kpi["sales_b"]],
-                textposition="outside",
-                cliponaxis=False,
-                customdata=df_org_kpi["target"],
-                hovertemplate="<b>%{x}</b><br>매출액: %{y:.2f}억<extra></extra>"
-            ))
+            if not is_week_query:
+                fig_org_bar.add_trace(go.Bar(
+                    name="매출액(억)",
+                    x=df_org_kpi["short"],
+                    y=df_org_kpi["sales_b"],
+                    marker_color="#0d9488",
+                    text=[f"{v:.2f}억" for v in df_org_kpi["sales_b"]],
+                    textposition="outside",
+                    cliponaxis=False,
+                    customdata=df_org_kpi["target"],
+                    hovertemplate="<b>%{x}</b><br>매출액: %{y:.2f}억<extra></extra>"
+                ))
+
+            chart_title_txt = (
+                f"<b>주간 조직별 계약액 현황 ({short_period_name(sel_curr)}) — 막대 클릭 또는 아래 매장 카드 클릭</b>"
+                if is_week_query else
+                f"<b>조직별 계약액 · 매출액 현황 ({short_period_name(sel_curr)}) — 막대 클릭 또는 아래 매장 카드 클릭</b>"
+            )
             fig_org_bar.update_layout(
-                title=dict(text=f"<b>조직별 계약액 · 매출액 현황 ({short_period_name(sel_curr)}) — 막대 클릭 또는 아래 매장 카드 클릭</b>", font=dict(size=14, color="#0f172a")),
+                title=dict(text=chart_title_txt, font=dict(size=14, color="#0f172a")),
                 barmode="group",
-                height=310,
-                margin=dict(l=20, r=20, t=52, b=28),
+                height=300,
+                margin=dict(l=20, r=20, t=50, b=26),
                 plot_bgcolor="white",
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
                 yaxis=dict(ticksuffix="억", gridcolor="#f1f5f9")
@@ -1069,11 +1077,18 @@ if cur_screen == "VDT":
             for idx_c, item_c in enumerate(kpi_rows):
                 with card_cols[idx_c % 5]:
                     is_sel_c = (vt == item_c["target"])
-                    btn_txt = (
-                        f"{'● ' if is_sel_c else ''}{item_c['short']}\n"
-                        f"계 {item_c['amt_b']:.2f}억 · 매 {item_c['sales_b']:.2f}억\n"
-                        f"견적 {item_c['est']:,.0f}건"
-                    )
+                    if is_week_query:
+                        btn_txt = (
+                            f"{'● ' if is_sel_c else ''}{item_c['short']}\n"
+                            f"계약액 {item_c['amt_b']:.2f}억\n"
+                            f"견적 {item_c['est']:,.0f}건 · 계약 {item_c['cnt']:,.0f}건"
+                        )
+                    else:
+                        btn_txt = (
+                            f"{'● ' if is_sel_c else ''}{item_c['short']}\n"
+                            f"계 {item_c['amt_b']:.2f}억 · 매 {item_c['sales_b']:.2f}억\n"
+                            f"견적 {item_c['est']:,.0f}건"
+                        )
                     st.button(
                         btn_txt,
                         key=f"vdt_kpi_card_{idx_c}",
@@ -2350,7 +2365,6 @@ if cur_screen == "PROD":
         v_diff_s, v_diff_c = _diff_only_str(cur_view_v, prev_view_v)
         on_diff_s, on_diff_c = _diff_only_str(on_v, on_pv)
 
-        # 1 & 2번: 메인 총합 바
         st.markdown(
             f"<div style='background:#0f172a;color:white;padding:11px 16px;border-radius:8px;margin:8px 0 6px 0;line-height:1.55;'>"
             f"<div style='font-size:14.5px;font-weight:900;'>📦 {view_loc}({mode_kr}): "
@@ -2363,7 +2377,6 @@ if cur_screen == "PROD":
             unsafe_allow_html=True
         )
 
-        # 3번: ON 비교 별도 컬러 바
         on_compare_bar_html = (
             f"<div style='background:#1e3a8a;color:#ffffff;padding:8px 16px;border-radius:8px;margin:0 0 8px 0;border-left:5px solid #38bdf8;font-size:13.5px;font-weight:900;line-height:1.45;'>"
             f"<span style='color:#bae6fd;font-size:14px;font-weight:900;'>{prev_short_lbl} ON {mode_kr}: {on_pv:,.0f} (비중 {on_ppct:.1f}% · {on_pq:,.0f}개)</span>"
@@ -2396,7 +2409,6 @@ if cur_screen == "PROD":
                 unsafe_allow_html=True
             )
 
-        # 4번: 붙박이장 별도 컬러 바 + 한 줄 연결
         if dc1 == '붙박이장' and not is_sales_mode:
             b_curr = f_curr[f_curr['cat1']=='붙박이장'].copy() if not f_curr.empty else _empty_prod_df()
             b_prev = f_prev[f_prev['cat1']=='붙박이장'].copy() if not f_prev.empty else _empty_prod_df()
@@ -2473,7 +2485,6 @@ if cur_screen == "PROD":
                 unsafe_allow_html=True
             )
 
-        # 5번: 학생방은 총합 바 아래 -> ON 비교 바 -> 쿠폰 현황(상아/레몬색 바탕 복원) 순서
         if dc1 == '학생방' and not is_sales_mode:
             st.markdown(on_compare_bar_html, unsafe_allow_html=True)
 
@@ -2716,32 +2727,4 @@ if cur_screen == "PROD":
                 "<tr>",
                 "<th class='sub-th'>수량</th><th class='sub-th'>금액</th><th class='sub-th' style='border-right:2px solid #94a3b8;'>비중</th>",
                 "<th class='sub-th'>수량</th><th class='sub-th'>금액</th><th class='sub-th' style='border-right:2px solid #94a3b8;'>비중</th>",
-                "<th class='sub-th'>금액 比</th><th class='sub-th'>수량 比</th><th class='sub-th'>객단가</th>",
-                "</tr></thead><tbody>"
-            ]
-            for _, r in dp_tbl.iterrows():
-                is_sr = bool(r.get('is_sum_row', False))
-                tr_bg = "background:#fef9c3;border-top:2px solid #ca8a04;" if is_sr else ""
-                pq_s = "-" if r['amt_only'] else f"<b>{r['pq']:,.0f}개</b>"
-                cq_s = "-" if r['amt_only'] else f"<span style='color:#1d4ed8;font-weight:900;font-size:13px;'>{r['cq']:,.0f}개</span>"
-                q_diff = r['cq'] - r['pq']
-                qdiff_s = "-" if r['amt_only'] else (f"<span style='color:#dc2626;'>{q_diff:+,.0f}개 ▲</span>" if q_diff > 0.05 else (f"<span style='color:#2563eb;'>{q_diff:+,.0f}개 ▼</span>" if q_diff < -0.05 else "-"))
-                u_s = "-" if r['amt_only'] else f"<b style='color:#0f172a;font-size:13px;'>{r['cu']:,.0f}만</b>"
-                th.append(
-                    f"<tr style='{tr_bg}'>"
-                    f"<td style='text-align:left;padding:4px 8px;font-weight:900;color:#0f172a;border-right:2px solid #94a3b8;'>{r['item']}</td>"
-                    f"<td class='sub-td' style='text-align:center;'>{pq_s}</td>"
-                    f"<td class='sub-td' style='text-align:right;padding-right:6px;color:#0f172a;font-weight:900;'>{r['pv']:,.0f}</td>"
-                    f"<td class='sub-td' style='text-align:center;border-right:2px solid #94a3b8;color:#0f172a;'><b>{r['psh']:.1f}%</b></td>"
-                    f"<td style='text-align:center;'>{cq_s}</td>"
-                    f"<td style='text-align:right;padding-right:6px;font-weight:900;color:#0f172a;font-size:13px;'>{r['cv']:,.0f}</td>"
-                    f"<td style='text-align:center;border-right:2px solid #94a3b8;'><span style='color:#dc2626;font-weight:900;font-size:13px;'>{r['csh']:.1f}%</span></td>"
-                    f"<td style='text-align:center;background:#f8fafc;'>{_dfm_p(r['cv'], r['pv'])}</td>"
-                    f"<td style='text-align:center;font-weight:900;'>{qdiff_s}</td>"
-                    f"<td style='text-align:center;'>{u_s}</td>"
-                    "</tr>"
-                )
-            th.append("</tbody></table></div>")
-            st.markdown("".join(th), unsafe_allow_html=True)
-        else:
-            st.warning("선택하신 조건에 해당하는 상품 실적이 없습니다.")
+                "<th class='sub-th'>금액 比</th><th class='sub-th'>수량 比</th><th class='
