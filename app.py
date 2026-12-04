@@ -158,13 +158,7 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-if cur_screen != "PROD":
-    sw_c1, sw_c2, sw_c3 = st.columns([2.4, 2.4, 7.2])
-    with sw_c1:
-        st.button("✓ VDT 화면 사용중", key="btn_scr_vdt", type="primary", on_click=_switch_screen, args=("VDT",), use_container_width=True)
-    with sw_c2:
-        st.button("★ 상품 화면 보기", key="btn_scr_prod", type="secondary", on_click=_switch_screen, args=("PROD",), use_container_width=True)
-else:
+if cur_screen == "PROD":
     st.markdown('<div class="prod-mode-bar">', unsafe_allow_html=True)
     sw_c1, sw_c2, sw_c3, sw_c4 = st.columns([1.8, 1.1, 1.1, 8.0])
     with sw_c1:
@@ -903,12 +897,58 @@ if cur_screen == "VDT":
             'MTD': {'hc': trend_hc_mtd, 'dlr': trend_dlr_mtd, 'tot': trend_tot_mtd, 'reg': trend_reg_mtd}
         }
         ctw = date_to_target_week.get((eff_selected_date.month, eff_selected_date.day), week_keys[-1] if week_keys else '1주차')
-        return df, date_headers, hc_to_dealer_master, rdm, rdw, week_keys, tp, ctw, month_labels, eff_selected_date
+
+        tot_contract_tgt_k = sum(
+            dealer_targets.get(d, {}).get(wk, {}).get('amt', 0.0)
+            for d in valid_dealers for wk in week_keys
+        )
+        tot_sales_tgt_k = sum(dealer_sales_sum.values())
+
+        return (
+            df, date_headers, hc_to_dealer_master, rdm, rdw,
+            week_keys, tp, ctw, month_labels, eff_selected_date,
+            tot_contract_tgt_k, tot_sales_tgt_k
+        )
 
     (df_raw, date_headers, hc_to_dealer_master, rdm, rdw,
-     week_keys_list, trend_pack, CURRENT_TABLE_WEEK, month_labels, eff_selected_date) = process_vdt_data(
+     week_keys_list, trend_pack, CURRENT_TABLE_WEEK, month_labels, eff_selected_date,
+     _tot_contract_target_k, _tot_sales_target_k) = process_vdt_data(
         all_targets, all_daily_data, selected_date, mtd_labels, custom_prev_dt_val
     )
+
+    _tot_mtd_dict = trend_pack['MTD']['tot'].get(curr_mtd_label, {})
+    _contract_target_k = float(_tot_contract_target_k)
+    _contract_act_k = float(_tot_mtd_dict.get('amt', 0.0))
+    _sales_target_k = float(_tot_sales_target_k)
+    _sales_act_k = float(_tot_mtd_dict.get('sales', 0.0))
+
+    _c_tgt_eok = round(_contract_target_k / 100000.0, 2)
+    _c_act_eok = round(_contract_act_k / 100000.0, 2)
+    _c_rate_str = f"{(_contract_act_k / _contract_target_k * 100.0):.1f}%" if _contract_target_k > 0 else "0.0%"
+
+    _s_tgt_eok = round(_sales_target_k / 100000.0, 2)
+    _s_act_eok = round(_sales_act_k / 100000.0, 2)
+    _s_rate_str = f"{(_sales_act_k / _sales_target_k * 100.0):.1f}%" if _sales_target_k > 0 else "0.0%"
+
+    sw_c1, sw_c2, sw_c3 = st.columns([1.8, 1.8, 8.4])
+    with sw_c1:
+        st.button("✓ VDT 화면 사용중", key="btn_scr_vdt", type="primary", on_click=_switch_screen, args=("VDT",), use_container_width=True)
+    with sw_c2:
+        st.button("★ 상품 화면 보기", key="btn_scr_prod", type="secondary", on_click=_switch_screen, args=("PROD",), use_container_width=True)
+    with sw_c3:
+        st.markdown(
+            f"<div style='display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;"
+            f"background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px 12px;min-height:36px;font-size:12.5px;font-weight:900;'>"
+            f"<div><span style='color:#475569;'>계약목표</span> <span style='color:#0f172a;'>{_c_tgt_eok:.2f}억</span>"
+            f" <span style='color:#cbd5e1;'>|</span> <span style='color:#1d4ed8;'>실적 {_c_act_eok:.2f}억</span>"
+            f" <span style='color:#cbd5e1;'>|</span> <span style='color:#dc2626;'>달성률 {_c_rate_str}</span></div>"
+            f"<span style='color:#94a3b8;'>/</span>"
+            f"<div><span style='color:#475569;'>매출목표</span> <span style='color:#0f172a;'>{_s_tgt_eok:.2f}억</span>"
+            f" <span style='color:#cbd5e1;'>|</span> <span style='color:#0f766e;'>실적 {_s_act_eok:.2f}억</span>"
+            f" <span style='color:#cbd5e1;'>|</span> <span style='color:#dc2626;'>달성률 {_s_rate_str}</span></div>"
+            f"</div>",
+            unsafe_allow_html=True
+        )
 
     def calc_subtotals(df, rdm, rdw):
         if df.empty: return df
@@ -1151,7 +1191,6 @@ if cur_screen == "VDT":
                     )
             st.markdown('</div>', unsafe_allow_html=True)
 
-            # VDT 기간 비교 줄 + 조회일 달력 나란히 배치(양방향 동기화)
             if is_custom_prev_active:
                 q_cols = st.columns([1.8, 2.7, 1.6, 3.6, 2.3])
                 with q_cols[0]: st.markdown("<div style='text-align:center; padding-top:26px; font-weight:900; color:#1e293b; font-size:13.5px;'>📅 기간 비교 ➡️</div>", unsafe_allow_html=True)
