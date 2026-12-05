@@ -114,6 +114,7 @@ css_styles = [
     ".summary-box-curr { background: #0f172a; color: #ffffff; padding: 15px 18px; border-radius: 10px; border-left: 6px solid #facc15; box-shadow: 0 3px 10px rgba(15,23,42,0.14); min-height: 116px; height: 100%; display: flex; flex-direction: column; justify-content: center; }",
     ".summary-box-prev { background: #e0f2fe; color: #0f172a; padding: 15px 18px; border-radius: 10px; border: 1.5px solid #7dd3fc; border-left: 6px solid #1d4ed8; box-shadow: 0 3px 10px rgba(30,58,138,0.08); min-height: 116px; height: 100%; display: flex; flex-direction: column; justify-content: center; }",
     ".section-card { border-radius: 10px; padding: 11px 15px; margin: 8px 0; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }",
+    ".closet-split-card { border-radius: 10px; padding: 13px 16px; margin: 8px 0; min-height: 122px; height: 100%; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }",
     ".sub-split-card { background: #f1f5f9; border: 1.5px solid #93c5fd; border-left: 5px solid #2563eb; border-radius: 10px; padding: 11px 14px; height: 100%; box-shadow: 0 2px 5px rgba(15,23,42,0.05); }",
     ".rank-card { background: #ffffff; border: 1.5px solid #cbd5e1; border-top: 4px solid #1e3a8a; border-radius: 10px; padding: 12px 14px; height: 100%; box-shadow: 0 2px 6px rgba(15,23,42,0.05); }",
     ".wk-sector-card { background: #eff6ff; border: 1.5px solid #93c5fd; border-left: 5px solid #1d4ed8; border-radius: 10px; padding: 12px 15px; min-height: 118px; height: 100%; display: flex; flex-direction: column; justify-content: flex-start; box-shadow: 0 2px 5px rgba(30,58,138,0.06); }",
@@ -2059,7 +2060,7 @@ if cur_screen == "PROD":
                    'is_on_biz', 'is_on_order', 'is_joy_desk', 'is_basic_grp', 'is_sig_grp', 'is_milan_wardrobe']]
 
     @st.cache_data(ttl=600, show_spinner=False)
-    def fetch_product_bundle_v9(has_client):
+    def fetch_product_bundle_v10(has_client):
         info = {"tabs": [], "c_raw_rows": 0, "s_raw_rows": 0, "pc_rows": 0, "ps_rows": 0, "err": ""}
         if not has_client or not client:
             info["err"] = "client 없음"
@@ -2085,7 +2086,7 @@ if cur_screen == "PROD":
             return _empty_prod_df(), _empty_prod_df(), info
 
     with st.spinner("📦 상품계약일보 · 상품매출일보 데이터를 불러오는 중입니다..."):
-        df_pc, df_ps, p_diag = fetch_product_bundle_v9(client is not None)
+        df_pc, df_ps, p_diag = fetch_product_bundle_v10(client is not None)
 
     if df_pc.empty and df_ps.empty:
         msg_extra = f" (시트 탭: {', '.join(p_diag['tabs'])})" if p_diag["tabs"] else ""
@@ -2767,7 +2768,7 @@ if cur_screen == "PROD":
                 bc1, bc2 = st.columns([5.8, 6.2])
                 with bc1:
                     st.markdown(
-                        f"<div class='section-card' style='background:#dbeafe;border:1.5px solid #60a5fa;border-left:6px solid #1d4ed8;color:#0f172a;height:100%;'>"
+                        f"<div class='closet-split-card' style='background:#dbeafe;border:1.5px solid #60a5fa;border-left:6px solid #1d4ed8;color:#0f172a;'>"
                         f"<div style='font-size:15px;font-weight:900;color:#1e3a8a;'>★ 시그니처 붙박이장(도어포함) 비중</div>"
                         f"<div style='font-size:19px;font-weight:900;color:#1d4ed8;margin-top:5px;'>{sg_pct:.1f}% "
                         f"<span style='font-size:14.5px;color:#0f172a;'>({sg_v:,.0f} / 전체 {b_tot_v:,.0f})</span></div>"
@@ -2778,7 +2779,7 @@ if cur_screen == "PROD":
                     )
                 with bc2:
                     st.markdown(
-                        f"<div class='section-card' style='background:#e0f2fe;border:1.5px solid #7dd3fc;border-left:6px solid #0284c7;color:#0f172a;font-size:14.5px;font-weight:900;line-height:1.7;height:100%;'>"
+                        f"<div class='closet-split-card' style='background:#e0f2fe;border:1.5px solid #7dd3fc;border-left:6px solid #0284c7;color:#0f172a;font-size:14.5px;font-weight:900;line-height:1.65;'>"
                         f"• <b>베이직(도어포함)</b>: <span style='color:#0f172a;'>{bas_v:,.0f}</span> (<b>{bas_pct:.1f}%</b>)<br>"
                         f"• <b>밀란</b>: <span style='color:#0f172a;'>{ml_v:,.0f}</span> (<b>{ml_pct:.1f}%</b>)<br>"
                         f"• <b>기타(일반·미분류)</b>: <span style='color:#334155;'>{oth_v:,.0f}</span> (<b>{oth_pct:.1f}%</b>)"
@@ -2927,7 +2928,7 @@ if cur_screen == "PROD":
                 with rk_c4:
                     _render_top5_emp_card("조이책상+집중팩 쿠폰 사용 1~5등", top5_jip_emp, "#b45309")
 
-            def _calc_coupon_summary_v9(df_sub):
+            def _calc_coupon_summary_v10(df_sub):
                 if df_sub is None or df_sub.empty:
                     return 0.0, 0.0, 0.0, {}
                 jd_df = df_sub[df_sub['is_joy_desk'].astype(bool)]
@@ -2986,8 +2987,8 @@ if cur_screen == "PROD":
                     res[t_name] = {'cnt': ok_cnt, 'pct': pct_val, 'multi_sets': multi_2plus}
                 return joy_base_cnt, s2_base_cnt, sa_base_cnt, res
 
-            jb_c, s2_c, sa_c, cp_c = _calc_coupon_summary_v9(f_curr)
-            jb_p, s2_p, sa_p, cp_p = _calc_coupon_summary_v9(f_prev)
+            jb_c, s2_c, sa_c, cp_c = _calc_coupon_summary_v10(f_curr)
+            jb_p, s2_p, sa_p, cp_p = _calc_coupon_summary_v10(f_prev)
 
             st.markdown(
                 f"<div class='section-card' style='background:#fffbeb;border:1.5px solid #f59e0b;border-left:6px solid #d97706;margin-top:10px;margin-bottom:6px;'>"
