@@ -2059,7 +2059,7 @@ if cur_screen == "PROD":
                    'is_on_biz', 'is_on_order', 'is_joy_desk', 'is_basic_grp', 'is_sig_grp', 'is_milan_wardrobe']]
 
     @st.cache_data(ttl=600, show_spinner=False)
-    def fetch_product_bundle_v8(has_client):
+    def fetch_product_bundle_v9(has_client):
         info = {"tabs": [], "c_raw_rows": 0, "s_raw_rows": 0, "pc_rows": 0, "ps_rows": 0, "err": ""}
         if not has_client or not client:
             info["err"] = "client 없음"
@@ -2085,7 +2085,7 @@ if cur_screen == "PROD":
             return _empty_prod_df(), _empty_prod_df(), info
 
     with st.spinner("📦 상품계약일보 · 상품매출일보 데이터를 불러오는 중입니다..."):
-        df_pc, df_ps, p_diag = fetch_product_bundle_v8(client is not None)
+        df_pc, df_ps, p_diag = fetch_product_bundle_v9(client is not None)
 
     if df_pc.empty and df_ps.empty:
         msg_extra = f" (시트 탭: {', '.join(p_diag['tabs'])})" if p_diag["tabs"] else ""
@@ -2167,7 +2167,7 @@ if cur_screen == "PROD":
 
         if st.session_state.get('p_drill_c1') == '🏠 전체 9대 품목':
             st.session_state['p_drill_c1'] = '🏠 전체 8대 품목'
-        elif st.session_state.get('p_drill_c1') in ['붙박이장', '드레스룸']:
+        elif st.session_state.get('p_drill_c1') == '드레스룸':
             st.session_state['p_drill_c1'] = '수납'
 
         if str(st.session_state.get('p_curr', '')).endswith("당월누적") and st.session_state.get('p_curr') != ref_curr_mtd:
@@ -2339,7 +2339,6 @@ if cur_screen == "PROD":
 
         def _select_cat1(c1_val):
             st.session_state['p_drill_c1'] = c1_val
-            st.session_state['p_drill_c2'] = '전체'
             st.session_state['p_drill_c3'] = '전체'
 
         top_row_buttons = [
@@ -2387,7 +2386,7 @@ if cur_screen == "PROD":
                 )
         st.markdown('</div>', unsafe_allow_html=True)
 
-        dc1, dc2, dc3 = st.session_state['p_drill_c1'], st.session_state['p_drill_c2'], st.session_state['p_drill_c3']
+        dc1 = st.session_state['p_drill_c1']
 
         def _get_cat1_slice(df_src, c1_mode):
             if df_src is None or df_src.empty:
@@ -2401,7 +2400,7 @@ if cur_screen == "PROD":
             p_sub_all = _get_cat1_slice(f_prev, dc1)
             u1 = pd.concat([c_sub_all, p_sub_all], ignore_index=True)
 
-            if dc1 == '수납':
+            if dc1 in ['수납', '붙박이장']:
                 c2_l = ['붙박이장', '옷장', '빌트인', '드레스룸']
             elif dc1 in ['매트리스', '침실침대']:
                 c2_l = ['Q↑', 'SS']
@@ -2414,10 +2413,12 @@ if cur_screen == "PROD":
             else:
                 c2_l = [k for k in u1.groupby('cat2')['val_k'].sum().sort_values(ascending=False).index.tolist() if str(k).strip()]
 
+            c2_o = ['전체'] + c2_l
+            if st.session_state.get('p_drill_c2', '전체') not in c2_o:
+                st.session_state['p_drill_c2'] = '전체'
+
             n1, n2, n3 = st.columns([5.2, 3.2, 1.6])
             with n1:
-                c2_o = ['전체'] + c2_l
-                if dc2 not in c2_o: st.session_state['p_drill_c2'] = '전체'
                 sub_l1, sub_s1 = st.columns([1.4, 4.6])
                 with sub_l1:
                     st.markdown("<div class='sub-pick-lbl'>세부상품선택</div>", unsafe_allow_html=True)
@@ -2429,14 +2430,17 @@ if cur_screen == "PROD":
                     c3_base = ['포시즌 5', '포시즌 6', '포시즌 7', '그외 매트리스'] if dc1 == '매트리스' else []
                     c3_dyn = [k for k in u2.groupby('cat3')['val_k'].sum().sort_values(ascending=False).index.tolist() if str(k).strip()] if not u2.empty else []
                     c3_o = ['전체'] + [x for x in c3_base if x in c3_dyn or dc1=='매트리스'] + [x for x in c3_dyn if x not in c3_base]
-                    if dc3 not in c3_o: st.session_state['p_drill_c3'] = '전체'
+                    if st.session_state.get('p_drill_c3', '전체') not in c3_o:
+                        st.session_state['p_drill_c3'] = '전체'
                     dc3 = st.selectbox("3단계 세부라인", c3_o, key="p_drill_c3", label_visibility="collapsed")
                 elif dc2 != '전체' and dc1 == '소파':
                     u2 = u1[u1['cat2']==dc2] if not u1.empty else pd.DataFrame()
                     c3_o = ['전체'] + ([k for k in u2.groupby('cat3')['val_k'].sum().sort_values(ascending=False).index.tolist() if str(k).strip()] if not u2.empty else [])
-                    if dc3 not in c3_o: st.session_state['p_drill_c3'] = '전체'
+                    if st.session_state.get('p_drill_c3', '전체') not in c3_o:
+                        st.session_state['p_drill_c3'] = '전체'
                     dc3 = st.selectbox("3단계(제품선택)", c3_o, key="p_drill_c3", label_visibility="collapsed")
                 else:
+                    st.session_state['p_drill_c3'] = '전체'
                     dc3 = '전체'
             with n3:
                 b1, b2 = st.columns(2)
@@ -2445,6 +2449,10 @@ if cur_screen == "PROD":
 
             path_txt = f"전체 8대 품목 > {dc1}" + (f" > {dc2}" if dc2 != '전체' else "") + (f" > {dc3}" if dc3 != '전체' else "")
             st.markdown(f"<div style='font-size:13px;font-weight:900;color:#334155;margin:4px 0 2px 2px;'>📂 정렬 경로: <span style='color:#0f172a;'>{path_txt}</span></div>", unsafe_allow_html=True)
+        else:
+            st.session_state['p_drill_c2'] = '전체'
+            st.session_state['p_drill_c3'] = '전체'
+            dc2, dc3 = '전체', '전체'
 
         st.markdown("</div>", unsafe_allow_html=True)
 
@@ -2457,7 +2465,7 @@ if cur_screen == "PROD":
                 return out, float(df_x['val_k'].sum())
             d1 = _get_cat1_slice(df_x, dc1)
             den = float(d1['val_k'].sum())
-            if dc1 == '수납':
+            if dc1 in ['수납', '붙박이장']:
                 if dc2 == '전체':
                     d1['grp_key'] = d1['storage_grp']
                     return d1, den
@@ -2511,7 +2519,7 @@ if cur_screen == "PROD":
         extra_summary_rows = []
         if dc1 == '🏠 전체 8대 품목':
             keys_show = PROD_CAT1_8
-        elif dc1 == '수납' and dc2 == '전체':
+        elif dc1 in ['수납', '붙박이장'] and dc2 == '전체':
             order_st = ['붙박이장', '옷장', '빌트인', '드레스룸']
             all_k = set(ac.index)|set(ap.index)
             keys_show = [x for x in order_st if x in all_k] + [x for x in all_k if x not in order_st]
@@ -2919,7 +2927,7 @@ if cur_screen == "PROD":
                 with rk_c4:
                     _render_top5_emp_card("조이책상+집중팩 쿠폰 사용 1~5등", top5_jip_emp, "#b45309")
 
-            def _calc_coupon_summary_v8(df_sub):
+            def _calc_coupon_summary_v9(df_sub):
                 if df_sub is None or df_sub.empty:
                     return 0.0, 0.0, 0.0, {}
                 jd_df = df_sub[df_sub['is_joy_desk'].astype(bool)]
@@ -2978,8 +2986,8 @@ if cur_screen == "PROD":
                     res[t_name] = {'cnt': ok_cnt, 'pct': pct_val, 'multi_sets': multi_2plus}
                 return joy_base_cnt, s2_base_cnt, sa_base_cnt, res
 
-            jb_c, s2_c, sa_c, cp_c = _calc_coupon_summary_v8(f_curr)
-            jb_p, s2_p, sa_p, cp_p = _calc_coupon_summary_v8(f_prev)
+            jb_c, s2_c, sa_c, cp_c = _calc_coupon_summary_v9(f_curr)
+            jb_p, s2_p, sa_p, cp_p = _calc_coupon_summary_v9(f_prev)
 
             st.markdown(
                 f"<div class='section-card' style='background:#fffbeb;border:1.5px solid #f59e0b;border-left:6px solid #d97706;margin-top:10px;margin-bottom:6px;'>"
