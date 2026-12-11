@@ -127,7 +127,7 @@ css_styles = [
     ".prod-clean-btn div.stButton > button { background: #ffffff !important; color: #0f172a !important; border: 1px solid #94a3b8 !important; border-bottom: 2px solid #64748b !important; }",
     ".prod-clean-btn div.stButton > button[kind='primary'], .prod-clean-btn div.stButton > button[data-testid='stBaseButton-primary'] { background: #fee2e2 !important; color: #991b1b !important; font-weight: 900 !important; border: 1.5px solid #ef4444 !important; border-bottom: 2.5px solid #b91c1c !important; }",
     ".prod-mode-bar div.stButton > button { min-height: 32px !important; padding: 3px 8px !important; font-size: 12px !important; border-radius: 6px !important; }",
-    ".prod-mode-bar div.stButton > button[kind='primary'], .prod-mode-bar div.stButton > button[data-testid='stBaseButton-primary'] { background: #dc2626 !important; color: #ffffff !important; border: 1px solid #b91c1c !important; border-bottom: 2px solid #991b1b !important; }",
+    ".prod-mode-bar div.stButton > button[kind='primary'], .prod-mode-bar div.stButton > button[data-testid='stBaseButton-primary'] { background: #dc2626 !important; color: #ffffff !important; border: 1px solid #b91c1c !important; border-bottom: 2px solid #991b1c !important; }",
     ".vdt-card-btn div.stButton > button { white-space: normal !important; text-align: left !important; min-height: 78px !important; padding: 7px 9px !important; line-height: 1.32 !important; border-radius: 8px !important; border: 1.5px solid #94a3b8 !important; }",
     "</style>"
 ]
@@ -1962,12 +1962,11 @@ if cur_screen == "PROD":
             _classify_storage_group(sm_v, md_v, ig_v, rm_v)
             for sm_v, md_v, ig_v, rm_v in zip(set_mdiv, mdiv, igrp, room)
         ]
+
         df['is_child_room_no_aux_desk'] = (
             (room == '자녀방') &
-            igrp.str.contains('책상', na=False) &
-            (~igrp.str.contains('의자', na=False)) &
-            (~iname.str.contains('보조책상', na=False)) &
-            (~pname.str.contains('보조책상', na=False))
+            (igrp == '자녀방책상') &
+            (iname != '자녀방 보조책상')
         )
 
         df['qty_cnt'] = 0.0
@@ -1986,19 +1985,11 @@ if cur_screen == "PROD":
         df['is_milan_wardrobe'] = mgrp.str.contains('MILAN|밀란', case=False, na=False) | mname.str.contains('밀란|뮤트', na=False)
 
         df['is_joy_desk'] = (
-            (room == '자녀방') &
-            igrp.str.contains('책상', na=False) &
-            (~igrp.str.contains('의자', na=False)) &
-            (~iname.str.contains('보조책상', na=False)) &
-            (~pname.str.contains('보조책상', na=False)) &
+            df['is_child_room_no_aux_desk'] &
             (mgrp.str.contains('조이', case=False, na=False) | mname.str.contains('조이', case=False, na=False))
         )
         df['is_tio_desk'] = (
-            (room == '자녀방') &
-            igrp.str.contains('책상', na=False) &
-            (~igrp.str.contains('의자', na=False)) &
-            (~iname.str.contains('보조책상', na=False)) &
-            (~pname.str.contains('보조책상', na=False)) &
+            df['is_child_room_no_aux_desk'] &
             (mgrp.str.contains(r'티오\s*2\s*6000|티오2\s*6000|티오', case=False, na=False) | mname.str.contains(r'티오\s*2\s*6000|티오2\s*6000|티오', case=False, na=False))
         )
 
@@ -2106,12 +2097,11 @@ if cur_screen == "PROD":
             idx_kd = df.index[kd_mask]
             ig_kd = igrp.loc[idx_kd]
             in_kd = iname.loc[idx_kd]
-            pn_kd = pname.loc[idx_kd]
             mg_kd = mgrp.loc[idx_kd].str.replace(r'^(자녀방|학생방)\s*', '', regex=True).str.strip()
             mn_kd = mname.loc[idx_kd].str.replace(r'^(자녀방|학생방)\s*', '', regex=True).str.strip()
 
-            is_desk = ig_kd.str.contains('책상', na=False) & ~ig_kd.str.contains('의자', na=False)
-            is_aux_desk = is_desk & (in_kd.str.contains('보조', na=False) | pn_kd.str.contains('보조', na=False) | mn_kd.str.contains('보조', na=False))
+            is_desk = (ig_kd == '자녀방책상')
+            is_aux_desk = is_desk & (in_kd == '자녀방 보조책상')
             is_chair = ig_kd.str.contains('의자', na=False)
             is_bed = ig_kd.str.contains('침대', na=False)
 
@@ -2174,7 +2164,7 @@ if cur_screen == "PROD":
                    'is_basic_grp', 'is_sig_grp', 'is_milan_wardrobe']]
 
     @st.cache_data(ttl=600, show_spinner=False)
-    def fetch_product_bundle_v15(has_client):
+    def fetch_product_bundle_v17(has_client):
         info = {"tabs": [], "c_raw_rows": 0, "s_raw_rows": 0, "pc_rows": 0, "ps_rows": 0, "err": ""}
         if not has_client or not client:
             info["err"] = "client 없음"
@@ -2200,7 +2190,7 @@ if cur_screen == "PROD":
             return _empty_prod_df(), _empty_prod_df(), info
 
     with st.spinner("📦 충청호남팀 상품계약일보 · 상품매출일보 데이터를 불러오는 중입니다..."):
-        df_pc, df_ps, p_diag = fetch_product_bundle_v15(client is not None)
+        df_pc, df_ps, p_diag = fetch_product_bundle_v17(client is not None)
 
     if df_pc.empty and df_ps.empty:
         msg_extra = f" (시트 탭: {', '.join(p_diag['tabs'])})" if p_diag["tabs"] else ""
@@ -3268,18 +3258,7 @@ if cur_screen == "PROD":
                 base_empty = _empty_prod_df()
                 return base_empty, base_empty, base_empty, 0.0, 0.0, 0.0, pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
 
-            iname_s = df_sub['iname_raw'].astype(str).str.strip() if 'iname_raw' in df_sub.columns else pd.Series('', index=df_sub.index)
-            pname_s = df_sub['pname_raw'].astype(str).str.strip()
-
-            m_jr_desk = (
-                (df_sub['room_raw'].astype(str).str.strip() == '자녀방') &
-                df_sub['igrp_raw'].astype(str).str.contains('책상', na=False) &
-                (~df_sub['igrp_raw'].astype(str).str.contains('의자', na=False)) &
-                (~pname_s.str.contains('보조책상', na=False)) &
-                (~iname_s.str.contains('보조책상', na=False)) &
-                (iname_s.isin(['자녀방 단독책상', '자녀방 일자책상']) | (iname_s == ''))
-            )
-            d_jr = df_sub[m_jr_desk].copy()
+            d_jr = df_sub[df_sub['is_child_room_no_aux_desk'].astype(bool)].copy()
             s2_df = d_jr[d_jr['mgrp_raw'].astype(str).str.strip() == '조이 S2'].copy()
             sa_df = d_jr[d_jr['mgrp_raw'].astype(str).str.strip() == '조이A'].copy()
             tio_df = d_jr[d_jr['is_tio_desk'].astype(bool)].copy() if 'is_tio_desk' in d_jr.columns else _empty_prod_df()
@@ -3528,20 +3507,11 @@ if cur_screen == "PROD":
                 ss_matt_kinds = pd.DataFrame(columns=['매트리스종류', '수량', '계약액'])
                 ss_matt_details = pd.DataFrame(columns=['매트리스종류', '세트모델명', '상품명', '수량', '계약액'])
 
-            # 전체 자녀방책상 현장(보조책상 제외)
-            all_desk_mask = (
-                (rm_s == '자녀방') &
-                ig_s.str.contains('책상', na=False) &
-                (~ig_s.str.contains('의자', na=False)) &
-                (~in_s.str.contains('보조', na=False)) &
-                (~pn_s.str.contains('보조', na=False))
-            )
+            all_desk_mask = d['is_child_room_no_aux_desk'].astype(bool)
             all_desk_sites = set(d.loc[all_desk_mask & (sq_num > 0), '_site'].unique()) or set(d.loc[all_desk_mask, '_site'].unique())
 
-            # 조이책상 현장(조이S2·조이A, 단독책상 제외, 세트수량 > 0)
             joy_desk_sites = set(d.loc[
                 all_desk_mask &
-                (~in_s.str.contains('단독', na=False)) &
                 (mg_s.isin(['조이 S2', '조이A'])) &
                 (sq_num > 0),
                 '_site'
@@ -3562,20 +3532,17 @@ if cur_screen == "PROD":
             n_all_b = len(all_bed_ss_sites)
             n_mss = len(matt_ss_sq_sites)
 
-            # ① 자녀방책상 + 주니어SS침대 PKG율
             c1_joy_num = len(joy_desk_sites & jr_bed_ss_sites)
             c1_all_num = len(all_desk_sites & jr_bed_ss_sites)
             c1_joy_pkg_pct = (c1_joy_num / n_joy * 100.0) if n_joy > 0 else 0.0
             c1_all_pkg_pct = (c1_all_num / n_all_d * 100.0) if n_all_d > 0 else 0.0
 
-            # ② 자녀방책상 + 주니어침대 + 매트 PKG율 (동일 현장번호에 자녀방침대 SS + 침실매트리스 SS 함께 있는 현장)
             jr_bed_and_matt_sites = jr_bed_ss_sites & matt_ss_sq_sites
             c2_joy_num = len(joy_desk_sites & jr_bed_and_matt_sites)
             c2_all_num = len(all_desk_sites & jr_bed_and_matt_sites)
             c2_joy_pkg_pct = (c2_joy_num / n_joy * 100.0) if n_joy > 0 else 0.0
             c2_all_pkg_pct = (c2_all_num / n_all_d * 100.0) if n_all_d > 0 else 0.0
 
-            # ③ 포시즌 주니어 매트(프레시·에센셜) 한정 PKG율 3종
             jr_bed_and_jrmatt_sites = jr_bed_ss_sites & jr_matt_sites
             c3_joy_num = len(joy_desk_sites & jr_bed_and_jrmatt_sites)
             c3_all_num = len(all_desk_sites & jr_bed_and_jrmatt_sites)
@@ -3584,13 +3551,11 @@ if cur_screen == "PROD":
             c3_all_pkg_pct = (c3_all_num / n_all_d * 100.0) if n_all_d > 0 else 0.0
             c3_ssall_pkg_pct = (c3_ssall_num / n_all_b * 100.0) if n_all_b > 0 else 0.0
 
-            # ④ 침대 + 침실매트리스 SS PKG율 (주니어SS침대 vs SS침대 전체)
             c4_jr_num = len(jr_bed_ss_sites & matt_ss_sq_sites)
             c4_ssall_num = len(all_bed_ss_sites & matt_ss_sq_sites)
             c4_jr_pkg_pct = (c4_jr_num / n_jr_b * 100.0) if n_jr_b > 0 else 0.0
             c4_ssall_pkg_pct = (c4_ssall_num / n_all_b * 100.0) if n_all_b > 0 else 0.0
 
-            # 책상 옵션 PKG율 (조이책상 / 전체자녀방책상 2가지)
             light_mask = (rm_s == '자녀방') & (ig_s == '자녀방ACC') & pn_s.str.contains('책상조명', na=False)
             light_qty = float(d.loc[light_mask, 'sale_qty'].sum()) if light_mask.any() else 0.0
             light_sites = set(d.loc[light_mask & (pd.to_numeric(d['sale_qty'], errors='coerce').fillna(0.0) > 0), '_site'].unique())
@@ -3718,7 +3683,6 @@ if cur_screen == "PROD":
                 unsafe_allow_html=True
             )
 
-            # 1번 섹터 제목 + 바로 아래 한 줄 띄운 비교 기준 라인
             st.markdown(
                 f"<div class='section-card' style='background:#eff6ff;border:1.5px solid #93c5fd;border-left:6px solid #1d4ed8;'>"
                 f"<div style='font-size:14.5px;font-weight:900;color:#1e3a8a;line-height:1.5;'>"
@@ -3735,7 +3699,6 @@ if cur_screen == "PROD":
                 unsafe_allow_html=True
             )
 
-            # ①·② 카드
             k1_top1, k1_top2 = st.columns(2)
             with k1_top1:
                 st.markdown(
@@ -3762,7 +3725,6 @@ if cur_screen == "PROD":
                     unsafe_allow_html=True
                 )
 
-            # ③·④ 카드
             k1_bot1, k1_bot2 = st.columns(2)
             with k1_bot1:
                 st.markdown(
@@ -3792,7 +3754,6 @@ if cur_screen == "PROD":
                     unsafe_allow_html=True
                 )
 
-            # 3번 섹터: 자녀방책상 옵션 PKG율 (조이(S2+A) 강조 + 전체 자녀방책상)
             st.markdown(
                 "<div class='section-card' style='background:#fffbeb;border:1.5px solid #fcd34d;border-left:6px solid #d97706;margin-top:12px;'>"
                 "<div style='font-size:15.5px;font-weight:900;color:#78350f;'>"
@@ -3840,7 +3801,6 @@ if cur_screen == "PROD":
                     unsafe_allow_html=True
                 )
 
-            # 4번 섹터: 자녀방책상 옵션 조합 PKG율 (조이(S2+A) & 전체 자녀방책상 2가지)
             st.markdown(
                 "<div class='section-card' style='background:#f1f5f9;border:1.5px solid #94a3b8;border-left:6px solid #0f172a;margin-top:12px;'>"
                 "<div style='font-size:15.5px;font-weight:900;color:#0f172a;'>"
@@ -3991,11 +3951,7 @@ if cur_screen == "PROD":
 
                 top5_jr_all = _top5_by_metric(jr_all_emp, sort_by='val')
 
-                jr_desk_base = jr_all_emp[
-                    jr_all_emp['igrp_raw'].astype(str).str.contains('책상', na=False)
-                    & (~jr_all_emp['igrp_raw'].astype(str).str.contains('의자', na=False))
-                    & (~jr_all_emp['pname_raw'].astype(str).str.contains('보조책상', na=False))
-                ]
+                jr_desk_base = jr_all_emp[jr_all_emp['is_child_room_no_aux_desk'].astype(bool)]
                 top5_joy_s2 = _top5_by_metric(jr_desk_base[jr_desk_base['mgrp_raw'].astype(str).str.strip() == '조이 S2'], sort_by='qty')
                 top5_joy_a = _top5_by_metric(jr_desk_base[jr_desk_base['mgrp_raw'].astype(str).str.strip() == '조이A'], sort_by='qty')
 
@@ -4051,7 +4007,6 @@ if cur_screen == "PROD":
                 ig_s = df_sub['igrp_raw'].astype(str).str.strip()
                 in_s = df_sub['iname_raw'].astype(str).str.strip() if 'iname_raw' in df_sub.columns else pd.Series('', index=df_sub.index)
                 mg_s = df_sub['mgrp_raw'].astype(str).str.strip()
-                pn_s = df_sub['pname_raw'].astype(str).str.strip()
                 st_s = df_sub['site_no'].astype(str).str.strip()
                 sq_num = pd.to_numeric(df_sub['raw_sq'], errors='coerce').fillna(0.0)
 
@@ -4063,28 +4018,13 @@ if cur_screen == "PROD":
                 s2_base_cnt = float(jd_df[jd_df['mgrp_raw'].astype(str).str.strip() == '조이 S2']['qty_cnt'].sum()) if not jd_df.empty else 0.0
                 sa_base_cnt = float(jd_df[jd_df['mgrp_raw'].astype(str).str.strip() == '조이A']['qty_cnt'].sum()) if not jd_df.empty else 0.0
 
-                all_desk_sites_set = set(df_sub.loc[
-                    (rm_s == '자녀방') &
-                    ig_s.str.contains('책상', na=False) &
-                    (~ig_s.str.contains('의자', na=False)) &
-                    (~in_s.str.contains('보조', na=False)) &
-                    (~pn_s.str.contains('보조', na=False)) &
-                    (st_s != ''),
-                    'site_no'
-                ].unique())
+                all_desk_mask = (rm_s == '자녀방') & (ig_s == '자녀방책상') & (in_s != '자녀방 보조책상') & (st_s != '')
+                all_desk_sites_set = set(df_sub.loc[all_desk_mask, 'site_no'].astype(str).str.strip().unique())
 
                 joy_pkg_sites_set = set(df_sub.loc[
-                    (rm_s == '자녀방') &
-                    ig_s.str.contains('책상', na=False) &
-                    (~ig_s.str.contains('의자', na=False)) &
-                    (~in_s.str.contains('보조', na=False)) &
-                    (~pn_s.str.contains('보조', na=False)) &
-                    (~in_s.str.contains('단독', na=False)) &
-                    (mg_s.isin(['조이 S2', '조이A'])) &
-                    (sq_num > 0) &
-                    (st_s != ''),
+                    all_desk_mask & (mg_s.isin(['조이 S2', '조이A'])) & (sq_num > 0),
                     'site_no'
-                ].unique())
+                ].astype(str).str.strip().unique())
 
                 n_joy_pkg = len(joy_pkg_sites_set)
                 n_all_pkg = len(all_desk_sites_set)
