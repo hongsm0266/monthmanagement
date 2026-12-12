@@ -127,7 +127,7 @@ css_styles = [
     ".prod-clean-btn div.stButton > button { background: #ffffff !important; color: #0f172a !important; border: 1px solid #94a3b8 !important; border-bottom: 2px solid #64748b !important; }",
     ".prod-clean-btn div.stButton > button[kind='primary'], .prod-clean-btn div.stButton > button[data-testid='stBaseButton-primary'] { background: #fee2e2 !important; color: #991b1b !important; font-weight: 900 !important; border: 1.5px solid #ef4444 !important; border-bottom: 2.5px solid #b91c1c !important; }",
     ".prod-mode-bar div.stButton > button { min-height: 32px !important; padding: 3px 8px !important; font-size: 12px !important; border-radius: 6px !important; }",
-    ".prod-mode-bar div.stButton > button[kind='primary'], .prod-mode-bar div.stButton > button[data-testid='stBaseButton-primary'] { background: #dc2626 !important; color: #ffffff !important; border: 1px solid #b91c1c !important; border-bottom: 2px solid #991b1c !important; }",
+    ".prod-mode-bar div.stButton > button[kind='primary'], .prod-mode-bar div.stButton > button[data-testid='stBaseButton-primary'] { background: #dc2626 !important; color: #ffffff !important; border: 1px solid #b91c1c !important; border-bottom: 2px solid #991c1c !important; }",
     ".vdt-card-btn div.stButton > button { white-space: normal !important; text-align: left !important; min-height: 78px !important; padding: 7px 9px !important; line-height: 1.32 !important; border-radius: 8px !important; border: 1.5px solid #94a3b8 !important; }",
     "</style>"
 ]
@@ -1780,12 +1780,19 @@ if cur_screen == "PROD":
         ig = str(igrp_val or '').strip()
         rm = str(room_val or '').strip()
 
-        for cand in [smd, md]:
-            if cand in ['붙박이장', '옷장', '드레스룸', '빌트인']:
-                return cand
-            if cand == '멀티수납':
-                return '빌트인'
+        if md == '붙박이장':
+            return '붙박이장'
+        if md == '옷장':
+            return '옷장'
+        if md == '드레스룸':
+            return '드레스룸'
+        if md == '멀티수납' or md == '빌트인':
+            return '빌트인'
 
+        if smd in ['붙박이장', '옷장', '드레스룸', '빌트인']:
+            return smd
+        if smd == '멀티수납':
+            return '빌트인'
         if rm == '드레스룸' or ('드레스룸' in ig):
             return '드레스룸'
         if '옷장' in ig:
@@ -1793,6 +1800,64 @@ if cur_screen == "PROD":
         if '빌트인' in ig:
             return '빌트인'
         return '붙박이장'
+
+    def _count_wardrobe_body_sites(df_sub):
+        if df_sub is None or df_sub.empty:
+            return 0
+        oz_rows = df_sub[df_sub['mdiv_raw'].astype(str).str.strip() == '옷장']
+        if oz_rows.empty:
+            return 0
+        body_rows = oz_rows[oz_rows['igrp_raw'].astype(str).str.strip().isin(['침실몸통', '드레스룸몸통'])]
+        sites = set(body_rows['site_no'].astype(str).str.strip()) - {'', 'nan', 'None'}
+        return len(sites)
+
+    def _x_first_closet_group_qty_val(df_b):
+        groups = {
+            'SIG': {'q': 0.0, 'v': 0.0},
+            'BASIC': {'q': 0.0, 'v': 0.0},
+            'MILAN': {'q': 0.0, 'v': 0.0},
+            'OTHER': {'q': 0.0, 'v': 0.0},
+        }
+        if df_b is None or df_b.empty:
+            return groups
+
+        tmp = df_b.copy()
+        tmp['_site'] = tmp['site_no'].astype(str).str.strip()
+        tmp['_x'] = tmp['set_mgrp_raw'].astype(str).str.strip() if 'set_mgrp_raw' in tmp.columns else pd.Series('', index=tmp.index)
+        tmp['_s'] = tmp['mgrp_raw'].astype(str).str.strip()
+
+        site_map = {}
+        for s_id, g in tmp.groupby('_site'):
+            x_vals = [x for x in g['_x'].tolist() if x]
+            if x_vals:
+                xv = x_vals[0]
+                if '시그니처' in xv or '시그니쳐' in xv:
+                    site_map[s_id] = 'SIG'
+                elif '베이직' in xv:
+                    site_map[s_id] = 'BASIC'
+                elif 'MILAN' in xv.upper() or '밀란' in xv:
+                    site_map[s_id] = 'MILAN'
+                else:
+                    site_map[s_id] = 'OTHER'
+            else:
+                s_joined = " ".join(g['_s'].tolist())
+                has_sig = ('시그니처' in s_joined) or ('시그니쳐' in s_joined)
+                has_bas = ('베이직' in s_joined)
+                if has_sig and not has_bas:
+                    site_map[s_id] = 'SIG'
+                elif has_bas and not has_sig:
+                    site_map[s_id] = 'BASIC'
+                elif 'MILAN' in s_joined.upper() or '밀란' in s_joined:
+                    site_map[s_id] = 'MILAN'
+                else:
+                    site_map[s_id] = 'OTHER'
+
+        tmp['_grp'] = tmp['_site'].map(site_map).fillna('OTHER')
+        agg = tmp.groupby('_grp').agg(q=('raw_sq', 'sum'), v=('val_k', 'sum')).to_dict('index')
+        for k in groups:
+            groups[k]['q'] = float(agg.get(k, {}).get('q', 0.0))
+            groups[k]['v'] = float(agg.get(k, {}).get('v', 0.0))
+        return groups
 
     def _clean_table_title(row_s):
         for col_cand in ['mgrp', 'mname', 'umodel']:
@@ -1808,7 +1873,7 @@ if cur_screen == "PROD":
         return pd.DataFrame(columns=[
             'site_no', 'sales_order', 'order_key', 'dt', 'dealer', 'hc',
             'pname_raw', 'igrp_raw', 'iname_raw', 'mgrp_raw', 'mname_raw', 'umodel_raw', 'mdiv_raw',
-            'set_mdiv_raw', 'set_mname_raw', 'room_raw', 'storage_grp', 'is_storage_4_set',
+            'set_mdiv_raw', 'set_mgrp_raw', 'set_mname_raw', 'room_raw', 'storage_grp', 'is_storage_4_set',
             'is_child_room_no_aux_desk',
             'raw_sq', 'qty_cnt', 'sale_qty', 'is_amt_only', 'val_k', 'cat1', 'cat2', 'cat3', 'cat4',
             'coupon_tag', 'is_fourseason', 'is_fs_567', 'is_bed_q_up', 'is_matt_q_up',
@@ -1918,6 +1983,7 @@ if cur_screen == "PROD":
         umodel = _col_str_safe(df, '상위모델명', 20)
         mdiv = _col_str_safe(df, '모델구분명(수납)', 21)
         set_mdiv = _col_str_safe(df, '세트 모델구분명(수납)', 22)
+        set_mgrp_su = _col_str_safe(df, '세트 모델그룹명(수납)', 23)
         set_mgrp = _col_str_safe(df, '세트 모델그룹명', 24)
         set_mname = _col_str_safe(df, '세트 모델명', 25)
 
@@ -1933,7 +1999,7 @@ if cur_screen == "PROD":
         df['is_on_order'] = df['order_key'].isin(on_keys) | df['site_no'].isin(on_sites)
 
         storage_4_set = {'붙박이장', '옷장', '드레스룸', '빌트인'}
-        df['is_storage_4_set'] = set_mdiv.isin(storage_4_set)
+        df['is_storage_4_set'] = set_mdiv.isin(storage_4_set) | mdiv.isin(['붙박이장', '옷장', '드레스룸', '멀티수납'])
 
         cat1 = pd.Series('기타', index=df.index)
         cat1[room == '서재'] = '서재'
@@ -1943,7 +2009,7 @@ if cur_screen == "PROD":
         cat1[igrp.str.contains('소파|리클라이너', na=False)] = '소파'
         cat1[igrp.str.contains('매트리스', na=False)] = '매트리스'
         cat1[igrp == '침실침대'] = '침실침대'
-        is_st = df['is_storage_4_set'] | (p_cls == '수납') | (room == '드레스룸') | (mdiv == '드레스룸') | igrp.str.contains('옷장|빌트인', na=False)
+        is_st = (p_cls == '수납') | mdiv.isin(['붙박이장', '옷장', '드레스룸', '멀티수납']) | (room == '드레스룸')
         cat1[is_st] = '수납'
 
         df['cat1'] = cat1
@@ -1955,6 +2021,7 @@ if cur_screen == "PROD":
         df['umodel_raw'] = umodel
         df['mdiv_raw'] = mdiv
         df['set_mdiv_raw'] = set_mdiv
+        df['set_mgrp_raw'] = set_mgrp_su.where(set_mgrp_su != '', set_mgrp)
         df['set_mname_raw'] = set_mname
         df['room_raw'] = room
 
@@ -2000,7 +2067,7 @@ if cur_screen == "PROD":
                 'okey': df.loc[idx_m, 'order_key'],
                 'igrp': igrp.loc[idx_m], 'mgrp': mgrp.loc[idx_m],
                 'mname': mname.loc[idx_m], 'umodel': umodel.loc[idx_m],
-                'set_mgrp': set_mgrp.loc[idx_m], 'set_mname': set_mname.loc[idx_m],
+                'set_mgrp': df.loc[idx_m, 'set_mgrp_raw'], 'set_mname': set_mname.loc[idx_m],
                 'sgrp': df.loc[idx_m, 'storage_grp']
             })
             okey_cat2 = {}
@@ -2156,7 +2223,7 @@ if cur_screen == "PROD":
 
         return df[['site_no', 'sales_order', 'order_key', 'dt', 'dealer', 'hc',
                    'pname_raw', 'igrp_raw', 'iname_raw', 'mgrp_raw', 'mname_raw', 'umodel_raw', 'mdiv_raw',
-                   'set_mdiv_raw', 'set_mname_raw', 'room_raw', 'storage_grp', 'is_storage_4_set',
+                   'set_mdiv_raw', 'set_mgrp_raw', 'set_mname_raw', 'room_raw', 'storage_grp', 'is_storage_4_set',
                    'is_child_room_no_aux_desk',
                    'raw_sq', 'qty_cnt', 'sale_qty', 'is_amt_only', 'val_k', 'cat1', 'cat2', 'cat3', 'cat4',
                    'coupon_tag', 'is_fourseason', 'is_fs_567', 'is_bed_q_up', 'is_matt_q_up',
@@ -2464,7 +2531,6 @@ if cur_screen == "PROD":
         prev_short_lbl = _build_prev_short(c_disp, p_disp)
         dyn_cmp_lbl = _get_dynamic_compare_prefix()
         prev_card_prefix = f"전주비교({prev_short_lbl})" if is_wk_view else prev_short_lbl
-        bi_prefix = f"{dyn_cmp_lbl} 比"
         pvt = st.session_state['p_view_target']
         is_emp_selected = pvt.startswith("👤 ")
 
@@ -2550,9 +2616,9 @@ if cur_screen == "PROD":
             if df_src is None or df_src.empty:
                 return _empty_prod_df()
             if c1_mode == '수납':
-                return df_src[df_src['is_storage_4_set'].astype(bool) | (df_src['cat1'] == '수납')].copy()
+                return df_src[df_src['cat1'] == '수납'].copy()
             if c1_mode == '붙박이장':
-                return df_src[(df_src['cat1'] == '수납') & (df_src['storage_grp'] == '붙박이장')].copy()
+                return df_src[(df_src['cat1'] == '수납') & (df_src['mdiv_raw'].astype(str).str.strip() == '붙박이장')].copy()
             if c1_mode == '학생방':
                 return df_src[df_src['room_raw'].astype(str).str.strip() == '자녀방'].copy()
             return df_src[df_src['cat1'] == c1_mode].copy()
@@ -2664,6 +2730,11 @@ if cur_screen == "PROD":
             )
 
         ap, ac = _ag_prod(sp_df), _ag_prod(sc_df)
+
+        if dc1 == '수납' and dc2 == '전체':
+            for df_a_x, df_raw_x in [(ap, f_prev), (ac, f_curr)]:
+                if '옷장' in df_a_x.index and df_a_x.loc['옷장', 'q'] == 0:
+                    df_a_x.loc['옷장', 'q'] = float(_count_wardrobe_body_sites(df_raw_x))
 
         def _amt_compare_badge(cur_v, prev_v):
             d = cur_v - prev_v
@@ -2909,11 +2980,14 @@ if cur_screen == "PROD":
                 if df_s.empty:
                     return 0.0, 0.0
                 sub_g = df_s[df_s['storage_grp'] == sg_key]
-                return float(sub_g['raw_sq'].sum()), float(sub_g['val_k'].sum())
+                q_val = float(sub_g['raw_sq'].sum())
+                if sg_key == '옷장' and q_val == 0:
+                    q_val = float(_count_wardrobe_body_sites(df_s))
+                return q_val, float(sub_g['val_k'].sum())
 
             st.markdown(
                 "<div style='font-size:15px;font-weight:900;color:#0f172a;margin:10px 0 6px 2px;'>"
-                "📦 수납 세부 구분 (세트 모델구분명(수납) 기준)</div>",
+                "📦 수납 세부 구분 (모델구분명(수납) 기준)</div>",
                 unsafe_allow_html=True
             )
 
@@ -2940,43 +3014,14 @@ if cur_screen == "PROD":
                     )
 
             if dc1 == '붙박이장':
-                b_curr = st_c_base[st_c_base['storage_grp'] == '붙박이장'].copy()
-                b_prev = st_p_base[st_p_base['storage_grp'] == '붙박이장'].copy()
+                b_curr = st_c_base[st_c_base['mdiv_raw'].astype(str).str.strip() == '붙박이장'].copy()
+                b_prev = st_p_base[st_p_base['mdiv_raw'].astype(str).str.strip() == '붙박이장'].copy()
                 b_tot_q = float(b_curr['raw_sq'].sum()) if not b_curr.empty else 0.0
                 bp_tot_q = float(b_prev['raw_sq'].sum()) if not b_prev.empty else 0.0
                 b_tot_v = float(b_curr['val_k'].sum()) if not b_curr.empty else 0.0
 
-                def _exclusive_closet_group_qty_val(df_b):
-                    if df_b.empty:
-                        return {
-                            'SIG': {'q': 0.0, 'v': 0.0},
-                            'BASIC': {'q': 0.0, 'v': 0.0},
-                            'MILAN': {'q': 0.0, 'v': 0.0},
-                            'OTHER': {'q': 0.0, 'v': 0.0},
-                        }
-                    ord_grp = {}
-                    for ok, g in df_b.groupby('order_key'):
-                        if g['is_sig_grp'].astype(bool).any():
-                            ord_grp[ok] = 'SIG'
-                        elif g['is_basic_grp'].astype(bool).any():
-                            ord_grp[ok] = 'BASIC'
-                        elif g['is_milan_wardrobe'].astype(bool).any():
-                            ord_grp[ok] = 'MILAN'
-                        else:
-                            ord_grp[ok] = 'OTHER'
-                    tmp = df_b.copy()
-                    tmp['_ogrp'] = tmp['order_key'].map(ord_grp).fillna('OTHER')
-                    agg_m = tmp.groupby('_ogrp').agg(q=('raw_sq', 'sum'), v=('val_k', 'sum')).to_dict('index')
-                    out_d = {}
-                    for k_g in ['SIG', 'BASIC', 'MILAN', 'OTHER']:
-                        out_d[k_g] = {
-                            'q': float(agg_m.get(k_g, {}).get('q', 0.0)),
-                            'v': float(agg_m.get(k_g, {}).get('v', 0.0)),
-                        }
-                    return out_d
-
-                cg = _exclusive_closet_group_qty_val(b_curr)
-                pg = _exclusive_closet_group_qty_val(b_prev)
+                cg = _x_first_closet_group_qty_val(b_curr)
+                pg = _x_first_closet_group_qty_val(b_prev)
 
                 sg_q, sg_v = cg['SIG']['q'], cg['SIG']['v']
                 bas_q, bas_v = cg['BASIC']['q'], cg['BASIC']['v']
