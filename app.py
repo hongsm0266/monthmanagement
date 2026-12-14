@@ -1704,7 +1704,13 @@ if cur_screen == "VDT":
 
             df_can_rank = pd.DataFrame(can_rank_rows)
             if not df_can_rank.empty:
-                df_can_rank = df_can_rank.sort_values(['curr_cancel', 'hc'], ascending=[False, True]).reset_index(drop=True)
+                df_can_rank['_abs_cancel'] = df_can_rank['curr_cancel'].abs()
+                df_can_rank = (
+                    df_can_rank
+                    .sort_values(['_abs_cancel', 'curr_cancel', 'hc'], ascending=[False, True, True])
+                    .drop(columns=['_abs_cancel'])
+                    .reset_index(drop=True)
+                )
                 df_can_rank['rank'] = df_can_rank.index + 1
 
                 th_cr = [
