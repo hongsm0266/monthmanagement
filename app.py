@@ -108,7 +108,7 @@ css_styles = [
     ".section-card { border-radius: 10px; padding: 10px 14px; margin: 6px 0; box-shadow: 0 2px 6px rgba(0,0,0,0.05); box-sizing: border-box; word-break: keep-all; }",
     ".sub-split-card { background: #f1f5f9; border: 1.5px solid #93c5fd; border-left: 5px solid #2563eb; border-radius: 10px; padding: 11px 14px; min-height: 136px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; box-shadow: 0 2px 5px rgba(15,23,42,0.05); word-break: keep-all; }",
     ".pkg-kpi-card { background: #ffffff; border: 1.5px solid #cbd5e1; border-left: 5px solid #1d4ed8; border-radius: 10px; padding: 12px 14px; min-height: 152px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; box-shadow: 0 2px 6px rgba(15,23,42,0.05); word-break: keep-all; }",
-    ".coupon-equal-card { background: #fffbeb; border: 1.5px solid #f59e0b; border-left: 5px solid #d97706; border-radius: 10px; padding: 12px 14px; min-height: 162px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; box-shadow: 0 2px 6px rgba(120,53,15,0.08); word-break: keep-all; }",
+    ".coupon-equal-card { background: #fffbeb; border: 1.5px solid #f59e0b; border-left: 5px solid #d97706; border-radius: 10px; padding: 13px 14px; min-height: 235px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; box-shadow: 0 2px 6px rgba(120,53,15,0.08); word-break: keep-all; }",
     ".rank-card { background: #ffffff; border: 1.5px solid #cbd5e1; border-top: 4px solid #1e3a8a; border-radius: 10px; padding: 12px 14px; height: 100%; box-shadow: 0 2px 6px rgba(15,23,42,0.05); word-break: keep-all; }",
     ".wk-sector-card { background: #eff6ff; border: 1.5px solid #93c5fd; border-left: 5px solid #1d4ed8; border-radius: 10px; padding: 11px 14px; min-height: 126px; height: 100%; display: flex; flex-direction: column; justify-content: flex-start; box-sizing: border-box; box-shadow: 0 2px 5px rgba(30,58,138,0.06); word-break: keep-all; }",
     ".cat1-strip { height: 4px; border-radius: 4px; background: #2563eb; margin-bottom: 4px; }",
@@ -1020,9 +1020,22 @@ if cur_screen == "VDT":
                 st.session_state['view_target'] = "충청호남팀 전체"
 
         def sync_prev_from_org(): st.session_state['wow_prev'] = st.session_state['wow_prev_org']
-        def sync_curr_from_org(): st.session_state['wow_curr'] = st.session_state['wow_curr_org']
+        def sync_curr_from_org():
+            st.session_state['wow_curr'] = st.session_state['wow_curr_org']
+            c_v = st.session_state['wow_curr']
+            if c_v in trend_labels:
+                idx_w = trend_labels.index(c_v)
+                if idx_w - 1 >= 0 and trend_labels[idx_w - 1] in all_normal_options:
+                    st.session_state['wow_prev'] = trend_labels[idx_w - 1]
+
         def sync_prev_from_hc(): st.session_state['wow_prev'] = st.session_state['wow_prev_hc']
-        def sync_curr_from_hc(): st.session_state['wow_curr'] = st.session_state['wow_curr_hc']
+        def sync_curr_from_hc():
+            st.session_state['wow_curr'] = st.session_state['wow_curr_hc']
+            c_v = st.session_state['wow_curr']
+            if c_v in trend_labels:
+                idx_w = trend_labels.index(c_v)
+                if idx_w - 1 >= 0 and trend_labels[idx_w - 1] in all_normal_options:
+                    st.session_state['wow_prev'] = trend_labels[idx_w - 1]
 
         def btn_type(t): return "primary" if st.session_state.get('view_target') == t else "secondary"
 
@@ -1030,7 +1043,7 @@ if cur_screen == "VDT":
             s = str(lbl).replace("▪️", "").replace("📊", "").replace("🌟", "").replace("📅", "").replace("✏️", "").strip()
             return s.split("(")[0].strip() if "(" in s else s
 
-        st.markdown("#### 💡 **주/월 종합지표 비교 (기본: 직전 마감 49주 조회 / 48주 비교)**")
+        st.markdown("#### 💡 **주/월 종합지표 비교 (기본: 직전 마감주 조회 / 그 직전주 비교)**")
 
         if st.session_state.get('wow_curr') not in curr_options:
             st.session_state['wow_curr'] = def_vdt_curr
@@ -1513,138 +1526,206 @@ if cur_screen == "VDT":
         with t_c3:
             st.button("✅ 비교데이터 ON" if st.session_state['show_comparison'] else "📊 비교데이터 OFF", on_click=toggle_state, args=('show_comparison',), use_container_width=True, type="primary" if st.session_state['show_comparison'] else "secondary")
 
-        is_m = "월간" in vm
-        if "최근 4주" in vm:
-            last_4_keys = week_keys_list[-4:] if len(week_keys_list) >= 4 else week_keys_list
-            t_amts, a_amts = [], []
-            search_key = "🌟 총계" if "전체" in vt else ("합계" if "통합" in vt or "대리점" in vt else data_key)
-            for wk in last_4_keys:
-                if "전체" in vt: row_data = final_df[final_df[('기본정보', 'HC명', 'HC명')] == search_key]
-                elif "통합" in vt:
-                    d_list = REGION_MAP["충청상권" if "충청" in vt else "호남상권"]
-                    row_data = final_df[(final_df[('기본정보', '대리점', '대리점')].isin(d_list)) & (final_df[('기본정보', 'HC명', 'HC명')] == "합계")].sum(numeric_only=True).to_frame().T
-                elif "대리점" in vt: row_data = final_df[(final_df[('기본정보', '대리점', '대리점')] == data_key) & (final_df[('기본정보', 'HC명', 'HC명')] == "합계")]
-                else: row_data = final_df[final_df[('기본정보', 'HC명', 'HC명')] == search_key]
-                if not row_data.empty:
-                    ecn = f"{wk} ({date_headers.get(wk, '')})"
-                    t_amts.append(row_data[(ecn, '계약액(천)', '목표')].values[0] / 100000.0)
-                    a_amts.append(row_data[(ecn, '계약액(천)', 'ACT')].values[0] / 100000.0)
-                else: t_amts.append(0); a_amts.append(0)
-            fig = go.Figure()
-            fig.add_trace(go.Bar(name='목표 계약액', x=[f"<b>{wk} ({date_headers.get(wk, '')})</b>" for wk in last_4_keys], y=t_amts, marker_color='#94a3b8', text=[f"{v:.1f}억" for v in t_amts], textposition='outside', cliponaxis=False))
-            fig.add_trace(go.Bar(name='실제 계약액', x=[f"<b>{wk} ({date_headers.get(wk, '')})</b>" for wk in last_4_keys], y=a_amts, marker_color='#2563eb', text=[f"<b>{v:.1f}억</b>" for v in a_amts], textposition='outside', cliponaxis=False))
-            fig.update_layout(barmode='group', height=480, margin=dict(l=20, r=20, t=65, b=25), plot_bgcolor='white', yaxis=dict(range=[0, max(max(t_amts+a_amts)*1.25, 0.5)], title="금액 (억)", gridcolor='#f1f5f9'))
-            st.plotly_chart(fig, use_container_width=True)
-        else:
-            la = month_labels if is_m else trend_labels
-            la_chart = [f"<b>{l}</b>" for l in la]
-            active_day_filter = 'WD' if st.session_state['t_wd'] else ('WE' if st.session_state['t_we'] else None)
-            pack_key = ('M_WD' if is_m else 'W_WD') if active_day_filter == 'WD' else (('M_WE' if is_m else 'W_WE') if active_day_filter == 'WE' else ('M' if is_m else 'W'))
-            empty_s = {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0,'next_sales':0}
-            if vt == "충청호남팀 전체": sd = [trend_pack[pack_key]['tot'][l if is_m else trend_labels.index(l)] for l in la]
-            elif vt in ["충청팀 통합", "호남팀 통합"]: sd = [trend_pack[pack_key]['reg'][data_key][l if is_m else trend_labels.index(l)] for l in la]
-            elif "대리점" in vt: sd = [trend_pack[pack_key]['dlr'].get(data_key, {lbl: empty_s for lbl in la} if is_m else [empty_s]*8)[l if is_m else trend_labels.index(l)] for l in la]
-            else: sd = [trend_pack[pack_key]['hc'].get(data_key, {lbl: empty_s for lbl in la} if is_m else [empty_s]*8)[l if is_m else trend_labels.index(l)] for l in la]
+        vdt_tab_chart, vdt_tab_cancel = st.tabs(["📈 실적 추이 그래프", "📉 취소액 순위"])
 
-            g_c1, g_c2, g_c3, g_c4 = st.columns([4.8, 3.8, 1.7, 2.1])
-            with g_c1:
-                st.markdown("<div class='chart-btn-group'>💰 재무 지표</div>", unsafe_allow_html=True)
-                st.markdown('<div class="vdt-compact-metric-btn">', unsafe_allow_html=True)
-                c1, c2, c3, c4, c5 = st.columns([0.75, 1.25, 1.15, 1.05, 0.8])
-                with c1: st.button("✅ 계약액" if st.session_state['t_amt'] else "계약액", on_click=toggle_state, args=('t_amt',), use_container_width=True, type="primary" if st.session_state['t_amt'] else "secondary")
-                with c2: st.button("✅ 당월매출순증분" if st.session_state['t_sales'] else "당월매출순증분", on_click=toggle_state, args=('t_sales',), use_container_width=True, type="primary" if st.session_state['t_sales'] else "secondary")
-                with c3: st.button("✅ 이월매출(순증분)" if st.session_state['t_next'] else "이월매출(순증분)", on_click=toggle_state, args=('t_next',), use_container_width=True, type="primary" if st.session_state['t_next'] else "secondary")
-                with c4: st.button("✅ 온라인(순증분)" if st.session_state['t_onl'] else "온라인(순증분)", on_click=toggle_state, args=('t_onl',), use_container_width=True, type="primary" if st.session_state['t_onl'] else "secondary")
-                with c5: st.button("✅ 평균(계약)" if st.session_state['t_avg'] else "평균(계약)", on_click=toggle_state, args=('t_avg',), use_container_width=True, type="primary" if st.session_state['t_avg'] else "secondary")
-                st.markdown('</div>', unsafe_allow_html=True)
-            with g_c2:
-                st.markdown("<div class='chart-btn-group-filter'>⚡ 최상위 필터 (주중/주말) & 채널</div>", unsafe_allow_html=True)
-                st.markdown('<div class="vdt-compact-metric-btn">', unsafe_allow_html=True)
-                c1, c2, c3, c4 = st.columns([1.3, 1.3, 0.7, 0.7])
-                with c1: st.button("✅ 최상위 주중" if st.session_state['t_wd'] else "최상위 주중", on_click=toggle_day_filter, args=('t_wd',), use_container_width=True, type="primary" if st.session_state['t_wd'] else "secondary")
-                with c2: st.button("✅ 최상위 주말" if st.session_state['t_we'] else "최상위 주말", on_click=toggle_day_filter, args=('t_we',), use_container_width=True, type="primary" if st.session_state['t_we'] else "secondary")
-                with c3: st.button("✅ 워크인" if st.session_state['t_walk'] else "워크인", on_click=toggle_state, args=('t_walk',), use_container_width=True, type="primary" if st.session_state['t_walk'] else "secondary")
-                with c4: st.button("✅ 입주" if st.session_state['t_move'] else "입주", on_click=toggle_state, args=('t_move',), use_container_width=True, type="primary" if st.session_state['t_move'] else "secondary")
-                st.markdown('</div>', unsafe_allow_html=True)
-            with g_c3:
-                st.markdown("<div class='chart-btn-group'>📝 건수 지표</div>", unsafe_allow_html=True)
-                st.markdown('<div class="vdt-compact-metric-btn">', unsafe_allow_html=True)
-                c1, c2 = st.columns(2)
-                with c1: st.button("✅ 견적건" if st.session_state['t_est'] else "견적건", on_click=toggle_state, args=('t_est',), use_container_width=True, type="primary" if st.session_state['t_est'] else "secondary")
-                with c2: st.button("✅ 계약건" if st.session_state['t_cnt'] else "계약건", on_click=toggle_state, args=('t_cnt',), use_container_width=True, type="primary" if st.session_state['t_cnt'] else "secondary")
-                st.markdown('</div>', unsafe_allow_html=True)
-            with g_c4:
-                st.markdown("<div class='chart-btn-group'>📊 효율 지표</div>", unsafe_allow_html=True)
-                st.markdown('<div class="vdt-compact-metric-btn">', unsafe_allow_html=True)
-                c1, c2, c3 = st.columns(3)
-                with c1: st.button("✅ 계약률" if st.session_state['t_rate'] else "계약률", on_click=toggle_state, args=('t_rate',), use_container_width=True, type="primary" if st.session_state['t_rate'] else "secondary")
-                with c2: st.button("✅ 객단가" if st.session_state['t_unit'] else "객단가", on_click=toggle_state, args=('t_unit',), use_container_width=True, type="primary" if st.session_state['t_unit'] else "secondary")
-                with c3: st.button("✅ 취소액" if st.session_state['t_can'] else "취소액", on_click=toggle_state, args=('t_can',), use_container_width=True, type="primary" if st.session_state['t_can'] else "secondary")
-                st.markdown('</div>', unsafe_allow_html=True)
+        with vdt_tab_chart:
+            is_m = "월간" in vm
+            if "최근 4주" in vm:
+                last_4_keys = week_keys_list[-4:] if len(week_keys_list) >= 4 else week_keys_list
+                t_amts, a_amts = [], []
+                search_key = "🌟 총계" if "전체" in vt else ("합계" if "통합" in vt or "대리점" in vt else data_key)
+                for wk in last_4_keys:
+                    if "전체" in vt: row_data = final_df[final_df[('기본정보', 'HC명', 'HC명')] == search_key]
+                    elif "통합" in vt:
+                        d_list = REGION_MAP["충청상권" if "충청" in vt else "호남상권"]
+                        row_data = final_df[(final_df[('기본정보', '대리점', '대리점')].isin(d_list)) & (final_df[('기본정보', 'HC명', 'HC명')] == "합계")].sum(numeric_only=True).to_frame().T
+                    elif "대리점" in vt: row_data = final_df[(final_df[('기본정보', '대리점', '대리점')] == data_key) & (final_df[('기본정보', 'HC명', 'HC명')] == "합계")]
+                    else: row_data = final_df[final_df[('기본정보', 'HC명', 'HC명')] == search_key]
+                    if not row_data.empty:
+                        ecn = f"{wk} ({date_headers.get(wk, '')})"
+                        t_amts.append(row_data[(ecn, '계약액(천)', '목표')].values[0] / 100000.0)
+                        a_amts.append(row_data[(ecn, '계약액(천)', 'ACT')].values[0] / 100000.0)
+                    else: t_amts.append(0); a_amts.append(0)
+                fig = go.Figure()
+                fig.add_trace(go.Bar(name='목표 계약액', x=[f"<b>{wk} ({date_headers.get(wk, '')})</b>" for wk in last_4_keys], y=t_amts, marker_color='#94a3b8', text=[f"{v:.1f}억" for v in t_amts], textposition='outside', cliponaxis=False))
+                fig.add_trace(go.Bar(name='실제 계약액', x=[f"<b>{wk} ({date_headers.get(wk, '')})</b>" for wk in last_4_keys], y=a_amts, marker_color='#2563eb', text=[f"<b>{v:.1f}억</b>" for v in a_amts], textposition='outside', cliponaxis=False))
+                fig.update_layout(barmode='group', height=480, margin=dict(l=20, r=20, t=65, b=25), plot_bgcolor='white', yaxis=dict(range=[0, max(max(t_amts+a_amts)*1.25, 0.5)], title="금액 (억)", gridcolor='#f1f5f9'))
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                la = month_labels if is_m else trend_labels
+                la_chart = [f"<b>{l}</b>" for l in la]
+                active_day_filter = 'WD' if st.session_state['t_wd'] else ('WE' if st.session_state['t_we'] else None)
+                pack_key = ('M_WD' if is_m else 'W_WD') if active_day_filter == 'WD' else (('M_WE' if is_m else 'W_WE') if active_day_filter == 'WE' else ('M' if is_m else 'W'))
+                empty_s = {'amt':0,'est':0,'cnt':0,'sales':0,'amt_move':0,'cnt_move':0,'online':0,'cancel':0,'next_sales':0}
+                if vt == "충청호남팀 전체": sd = [trend_pack[pack_key]['tot'][l if is_m else trend_labels.index(l)] for l in la]
+                elif vt in ["충청팀 통합", "호남팀 통합"]: sd = [trend_pack[pack_key]['reg'][data_key][l if is_m else trend_labels.index(l)] for l in la]
+                elif "대리점" in vt: sd = [trend_pack[pack_key]['dlr'].get(data_key, {lbl: empty_s for lbl in la} if is_m else [empty_s]*8)[l if is_m else trend_labels.index(l)] for l in la]
+                else: sd = [trend_pack[pack_key]['hc'].get(data_key, {lbl: empty_s for lbl in la} if is_m else [empty_s]*8)[l if is_m else trend_labels.index(l)] for l in la]
 
-            y_a = [w.get('amt', 0)/100000 for w in sd]
-            y_s = [w.get('sales', 0)/100000 for w in sd]
-            y_n = [w.get('next_sales', 0)/100000 for w in sd]
-            y_onl = [w.get('online', 0)/100000 for w in sd]
-            y_can = [w.get('cancel', 0)/100000 for w in sd]
-            y_av = [sum(y_a)/len(y_a) if y_a else 0] * len(y_a)
-            y_m = [w.get('amt_move', 0)/100000 for w in sd]
-            y_wk = [a - m for a, m in zip(y_a, y_m)]
-            y_e = [w.get('est', 0) for w in sd]
-            y_c = [w.get('cnt', 0) for w in sd]
-            y_cm = [w.get('cnt_move', 0) for w in sd]
-            y_cwk = [e - cm for e, cm in zip(y_e, y_cm)]
-            y_r = [(c/e*100) if e>0 else 0 for e, c in zip(y_e, y_c)]
-            y_u = [(a*100000/(c*10)) if c>0 else 0 for a, c in zip(y_a, y_c)]
+                g_c1, g_c2, g_c3, g_c4 = st.columns([4.8, 3.8, 1.7, 2.1])
+                with g_c1:
+                    st.markdown("<div class='chart-btn-group'>💰 재무 지표</div>", unsafe_allow_html=True)
+                    st.markdown('<div class="vdt-compact-metric-btn">', unsafe_allow_html=True)
+                    c1, c2, c3, c4, c5 = st.columns([0.75, 1.25, 1.15, 1.05, 0.8])
+                    with c1: st.button("✅ 계약액" if st.session_state['t_amt'] else "계약액", on_click=toggle_state, args=('t_amt',), use_container_width=True, type="primary" if st.session_state['t_amt'] else "secondary")
+                    with c2: st.button("✅ 당월매출순증분" if st.session_state['t_sales'] else "당월매출순증분", on_click=toggle_state, args=('t_sales',), use_container_width=True, type="primary" if st.session_state['t_sales'] else "secondary")
+                    with c3: st.button("✅ 이월매출(순증분)" if st.session_state['t_next'] else "이월매출(순증분)", on_click=toggle_state, args=('t_next',), use_container_width=True, type="primary" if st.session_state['t_next'] else "secondary")
+                    with c4: st.button("✅ 온라인(순증분)" if st.session_state['t_onl'] else "온라인(순증분)", on_click=toggle_state, args=('t_onl',), use_container_width=True, type="primary" if st.session_state['t_onl'] else "secondary")
+                    with c5: st.button("✅ 평균(계약)" if st.session_state['t_avg'] else "평균(계약)", on_click=toggle_state, args=('t_avg',), use_container_width=True, type="primary" if st.session_state['t_avg'] else "secondary")
+                    st.markdown('</div>', unsafe_allow_html=True)
+                with g_c2:
+                    st.markdown("<div class='chart-btn-group-filter'>⚡ 최상위 필터 (주중/주말) & 채널</div>", unsafe_allow_html=True)
+                    st.markdown('<div class="vdt-compact-metric-btn">', unsafe_allow_html=True)
+                    c1, c2, c3, c4 = st.columns([1.3, 1.3, 0.7, 0.7])
+                    with c1: st.button("✅ 최상위 주중" if st.session_state['t_wd'] else "최상위 주중", on_click=toggle_day_filter, args=('t_wd',), use_container_width=True, type="primary" if st.session_state['t_wd'] else "secondary")
+                    with c2: st.button("✅ 최상위 주말" if st.session_state['t_we'] else "최상위 주말", on_click=toggle_day_filter, args=('t_we',), use_container_width=True, type="primary" if st.session_state['t_we'] else "secondary")
+                    with c3: st.button("✅ 워크인" if st.session_state['t_walk'] else "워크인", on_click=toggle_state, args=('t_walk',), use_container_width=True, type="primary" if st.session_state['t_walk'] else "secondary")
+                    with c4: st.button("✅ 입주" if st.session_state['t_move'] else "입주", on_click=toggle_state, args=('t_move',), use_container_width=True, type="primary" if st.session_state['t_move'] else "secondary")
+                    st.markdown('</div>', unsafe_allow_html=True)
+                with g_c3:
+                    st.markdown("<div class='chart-btn-group'>📝 건수 지표</div>", unsafe_allow_html=True)
+                    st.markdown('<div class="vdt-compact-metric-btn">', unsafe_allow_html=True)
+                    c1, c2 = st.columns(2)
+                    with c1: st.button("✅ 견적건" if st.session_state['t_est'] else "견적건", on_click=toggle_state, args=('t_est',), use_container_width=True, type="primary" if st.session_state['t_est'] else "secondary")
+                    with c2: st.button("✅ 계약건" if st.session_state['t_cnt'] else "계약건", on_click=toggle_state, args=('t_cnt',), use_container_width=True, type="primary" if st.session_state['t_cnt'] else "secondary")
+                    st.markdown('</div>', unsafe_allow_html=True)
+                with g_c4:
+                    st.markdown("<div class='chart-btn-group'>📊 효율 지표</div>", unsafe_allow_html=True)
+                    st.markdown('<div class="vdt-compact-metric-btn">', unsafe_allow_html=True)
+                    c1, c2, c3 = st.columns(3)
+                    with c1: st.button("✅ 계약률" if st.session_state['t_rate'] else "계약률", on_click=toggle_state, args=('t_rate',), use_container_width=True, type="primary" if st.session_state['t_rate'] else "secondary")
+                    with c2: st.button("✅ 객단가" if st.session_state['t_unit'] else "객단가", on_click=toggle_state, args=('t_unit',), use_container_width=True, type="primary" if st.session_state['t_unit'] else "secondary")
+                    with c3: st.button("✅ 취소액" if st.session_state['t_can'] else "취소액", on_click=toggle_state, args=('t_can',), use_container_width=True, type="primary" if st.session_state['t_can'] else "secondary")
+                    st.markdown('</div>', unsafe_allow_html=True)
 
-            fig = go.Figure()
-            ms = [10] * (len(la)-1) + [18]
-            active_y_vals = []
-            if st.session_state['t_amt']:
-                active_y_vals.extend(y_a)
-                fig.add_trace(go.Scatter(x=la_chart, y=y_a, mode='lines+markers+text', name='계약액', text=[f"<b>{v:.2f}억</b>" for v in y_a], textposition='top center', cliponaxis=False, textfont=dict(size=14, color='#0f172a'), line=dict(color='#0f172a', width=4), marker=dict(size=ms, color=['#0f172a']*(len(la)-1)+['#dc2626'])))
-            if st.session_state['t_sales']:
-                active_y_vals.extend(y_s)
-                fig.add_trace(go.Scatter(x=la_chart, y=y_s, mode='lines+markers+text', name='당월매출순증분', text=[f"<b>{v:.2f}억</b>" for v in y_s], textposition='bottom center', cliponaxis=False, textfont=dict(size=14, color='#0d9488'), line=dict(color='#14b8a6', width=3), marker=dict(size=ms)))
-            if st.session_state['t_next']:
-                active_y_vals.extend(y_n)
-                fig.add_trace(go.Scatter(x=la_chart, y=y_n, mode='lines+markers+text', name='이월매출', text=[f"<b>{v:.2f}억</b>" for v in y_n], textposition='top left', cliponaxis=False, textfont=dict(size=14, color='#d97706'), line=dict(color='#f59e0b', width=3), marker=dict(size=ms)))
-            if st.session_state['t_onl']:
-                active_y_vals.extend(y_onl)
-                fig.add_trace(go.Scatter(x=la_chart, y=y_onl, mode='lines+markers+text', name='온라인매출', text=[f"<b>{v:.2f}억</b>" for v in y_onl], textposition='top right', cliponaxis=False, textfont=dict(size=13, color='#0284c7'), line=dict(color='#38bdf8', width=3), marker=dict(size=ms)))
-            if st.session_state['t_avg']:
-                active_y_vals.extend(y_av)
-                avg_txt = [""] * len(la); avg_txt[len(la)//2] = f"<b>평균 {y_av[-1]:.2f}억</b>"
-                fig.add_trace(go.Scatter(x=la_chart, y=y_av, mode='lines+text', name='평균선', text=avg_txt, textposition='top center', cliponaxis=False, line=dict(color='#94a3b8', width=2, dash='dash')))
-            if st.session_state['t_walk']:
-                active_y_vals.extend(y_wk)
-                fig.add_trace(go.Scatter(x=la_chart, y=y_wk, mode='lines+markers+text', name='워크인', text=[f"{v:.2f}억 ({cw:,.0f})" for v, cw in zip(y_wk, y_cwk)], textposition='top center', cliponaxis=False, line=dict(color='#f97316', width=3, dash='dot'), marker=dict(size=ms)))
-            if st.session_state['t_move']:
-                active_y_vals.extend(y_m)
-                fig.add_trace(go.Scatter(x=la_chart, y=y_m, mode='lines+markers+text', name='입주', text=[f"{v:.2f}억 ({cm:,.0f})" for v, cm in zip(y_m, y_cm)], textposition='bottom center', cliponaxis=False, line=dict(color='#a855f7', width=3, dash='dot'), marker=dict(size=ms)))
-            if st.session_state['t_est']:
-                fig.add_trace(go.Scatter(x=la_chart, y=y_e, mode='lines+markers+text', name='견적건', text=[f"<b>{v:,.0f}건</b>" for v in y_e], textposition='top center', cliponaxis=False, line=dict(color='#4338ca', width=3), marker=dict(size=ms), yaxis='y2'))
-            if st.session_state['t_cnt']:
-                fig.add_trace(go.Scatter(x=la_chart, y=y_c, mode='lines+markers+text', name='계약건', text=[f"<b>{v:,.0f}건</b>" for v in y_c], textposition='bottom center', cliponaxis=False, line=dict(color='#10b981', width=3), marker=dict(size=ms), yaxis='y2'))
-            if st.session_state['t_rate']:
-                fig.add_trace(go.Scatter(x=la_chart, y=y_r, mode='lines+markers+text', name='계약률', text=[f"<b>{v:.1f}%</b>" for v in y_r], textposition='top right', cliponaxis=False, line=dict(color='#ca8a04', width=3), marker=dict(size=ms), yaxis='y3'))
-            if st.session_state['t_unit']:
-                fig.add_trace(go.Scatter(x=la_chart, y=y_u, mode='lines+markers+text', name='객단가', text=[f"<b>{int(v):,}만</b>" for v in y_u], textposition='bottom left', cliponaxis=False, line=dict(color='#ec4899', width=3), marker=dict(size=ms), yaxis='y4'))
-            if st.session_state['t_can']:
-                active_y_vals.extend(y_can)
-                fig.add_trace(go.Scatter(x=la_chart, y=y_can, mode='lines+markers+text', name='취소액', text=[f"<b>{v:.2f}억</b>" for v in y_can], textposition='top left', cliponaxis=False, line=dict(color='#e11d48', width=3, dash='dot'), marker=dict(size=ms)))
+                y_a = [w.get('amt', 0)/100000 for w in sd]
+                y_s = [w.get('sales', 0)/100000 for w in sd]
+                y_n = [w.get('next_sales', 0)/100000 for w in sd]
+                y_onl = [w.get('online', 0)/100000 for w in sd]
+                y_can = [w.get('cancel', 0)/100000 for w in sd]
+                y_av = [sum(y_a)/len(y_a) if y_a else 0] * len(y_a)
+                y_m = [w.get('amt_move', 0)/100000 for w in sd]
+                y_wk = [a - m for a, m in zip(y_a, y_m)]
+                y_e = [w.get('est', 0) for w in sd]
+                y_c = [w.get('cnt', 0) for w in sd]
+                y_cm = [w.get('cnt_move', 0) for w in sd]
+                y_cwk = [e - cm for e, cm in zip(y_e, y_cm)]
+                y_r = [(c/e*100) if e>0 else 0 for e, c in zip(y_e, y_c)]
+                y_u = [(a*100000/(c*10)) if c>0 else 0 for a, c in zip(y_a, y_c)]
 
-            y_top = (max(active_y_vals) * 1.28) if (active_y_vals and max(active_y_vals) > 0) else 0.5
-            y_bot = (min(active_y_vals) - 0.15) if (active_y_vals and min(active_y_vals) < 0) else -0.08
-            fig.update_layout(
-                height=520, margin=dict(l=35, r=35, t=65, b=45), plot_bgcolor='white',
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-                yaxis=dict(range=[y_bot, y_top], tickformat=".1f", ticksuffix="억", gridcolor='#f1f5f9', zeroline=True),
-                yaxis2=dict(overlaying='y', side='right', showgrid=False),
-                yaxis3=dict(overlaying='y', visible=False),
-                yaxis4=dict(overlaying='y', visible=False)
-            )
-            st.plotly_chart(fig, use_container_width=True)
+                fig = go.Figure()
+                ms = [10] * (len(la)-1) + [18]
+                active_y_vals = []
+                if st.session_state['t_amt']:
+                    active_y_vals.extend(y_a)
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_a, mode='lines+markers+text', name='계약액', text=[f"<b>{v:.2f}억</b>" for v in y_a], textposition='top center', cliponaxis=False, textfont=dict(size=14, color='#0f172a'), line=dict(color='#0f172a', width=4), marker=dict(size=ms, color=['#0f172a']*(len(la)-1)+['#dc2626'])))
+                if st.session_state['t_sales']:
+                    active_y_vals.extend(y_s)
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_s, mode='lines+markers+text', name='당월매출순증분', text=[f"<b>{v:.2f}억</b>" for v in y_s], textposition='bottom center', cliponaxis=False, textfont=dict(size=14, color='#0d9488'), line=dict(color='#14b8a6', width=3), marker=dict(size=ms)))
+                if st.session_state['t_next']:
+                    active_y_vals.extend(y_n)
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_n, mode='lines+markers+text', name='이월매출', text=[f"<b>{v:.2f}억</b>" for v in y_n], textposition='top left', cliponaxis=False, textfont=dict(size=14, color='#d97706'), line=dict(color='#f59e0b', width=3), marker=dict(size=ms)))
+                if st.session_state['t_onl']:
+                    active_y_vals.extend(y_onl)
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_onl, mode='lines+markers+text', name='온라인매출', text=[f"<b>{v:.2f}억</b>" for v in y_onl], textposition='top right', cliponaxis=False, textfont=dict(size=13, color='#0284c7'), line=dict(color='#38bdf8', width=3), marker=dict(size=ms)))
+                if st.session_state['t_avg']:
+                    active_y_vals.extend(y_av)
+                    avg_txt = [""] * len(la); avg_txt[len(la)//2] = f"<b>평균 {y_av[-1]:.2f}억</b>"
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_av, mode='lines+text', name='평균선', text=avg_txt, textposition='top center', cliponaxis=False, line=dict(color='#94a3b8', width=2, dash='dash')))
+                if st.session_state['t_walk']:
+                    active_y_vals.extend(y_wk)
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_wk, mode='lines+markers+text', name='워크인', text=[f"{v:.2f}억 ({cw:,.0f})" for v, cw in zip(y_wk, y_cwk)], textposition='top center', cliponaxis=False, line=dict(color='#f97316', width=3, dash='dot'), marker=dict(size=ms)))
+                if st.session_state['t_move']:
+                    active_y_vals.extend(y_m)
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_m, mode='lines+markers+text', name='입주', text=[f"{v:.2f}억 ({cm:,.0f})" for v, cm in zip(y_m, y_cm)], textposition='bottom center', cliponaxis=False, line=dict(color='#a855f7', width=3, dash='dot'), marker=dict(size=ms)))
+                if st.session_state['t_est']:
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_e, mode='lines+markers+text', name='견적건', text=[f"<b>{v:,.0f}건</b>" for v in y_e], textposition='top center', cliponaxis=False, line=dict(color='#4338ca', width=3), marker=dict(size=ms), yaxis='y2'))
+                if st.session_state['t_cnt']:
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_c, mode='lines+markers+text', name='계약건', text=[f"<b>{v:,.0f}건</b>" for v in y_c], textposition='bottom center', cliponaxis=False, line=dict(color='#10b981', width=3), marker=dict(size=ms), yaxis='y2'))
+                if st.session_state['t_rate']:
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_r, mode='lines+markers+text', name='계약률', text=[f"<b>{v:.1f}%</b>" for v in y_r], textposition='top right', cliponaxis=False, line=dict(color='#ca8a04', width=3), marker=dict(size=ms), yaxis='y3'))
+                if st.session_state['t_unit']:
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_u, mode='lines+markers+text', name='객단가', text=[f"<b>{int(v):,}만</b>" for v in y_u], textposition='bottom left', cliponaxis=False, line=dict(color='#ec4899', width=3), marker=dict(size=ms), yaxis='y4'))
+                if st.session_state['t_can']:
+                    active_y_vals.extend(y_can)
+                    fig.add_trace(go.Scatter(x=la_chart, y=y_can, mode='lines+markers+text', name='취소액', text=[f"<b>{v:.2f}억</b>" for v in y_can], textposition='top left', cliponaxis=False, line=dict(color='#e11d48', width=3, dash='dot'), marker=dict(size=ms)))
+
+                y_top = (max(active_y_vals) * 1.28) if (active_y_vals and max(active_y_vals) > 0) else 0.5
+                y_bot = (min(active_y_vals) - 0.15) if (active_y_vals and min(active_y_vals) < 0) else -0.08
+                fig.update_layout(
+                    height=520, margin=dict(l=35, r=35, t=65, b=45), plot_bgcolor='white',
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+                    yaxis=dict(range=[y_bot, y_top], tickformat=".1f", ticksuffix="억", gridcolor='#f1f5f9', zeroline=True),
+                    yaxis2=dict(overlaying='y', side='right', showgrid=False),
+                    yaxis3=dict(overlaying='y', visible=False),
+                    yaxis4=dict(overlaying='y', visible=False)
+                )
+                st.plotly_chart(fig, use_container_width=True)
+
+        with vdt_tab_cancel:
+            st.markdown(f"<div style='font-size:15px;font-weight:900;color:#0f172a;margin:4px 0 8px 0;'>📉 조회 기간({curr_disp_label}) 인원별 취소액 순위 · {ct}</div>", unsafe_allow_html=True)
+            hc_m_all = trend_pack.get('hc_master', {})
+            ex_hcs_all = trend_pack.get('existing_hcs', [])
+
+            if vt == "충청호남팀 전체":
+                target_hc_list = [h for h in ex_hcs_all if h not in EXCLUDED_HCS]
+            elif vt in ["충청팀 통합", "호남팀 통합"]:
+                dlrs_r = REGION_MAP["충청상권" if vt == "충청팀 통합" else "호남상권"]
+                target_hc_list = [h for h in ex_hcs_all if h not in EXCLUDED_HCS and hc_m_all.get(h) in dlrs_r]
+            elif "대리점" in vt:
+                d_one = vt.replace(" 대리점", "").strip()
+                target_hc_list = [h for h in ex_hcs_all if h not in EXCLUDED_HCS and hc_m_all.get(h) == d_one]
+            else:
+                h_one = vt.replace("👤 ", "").split(" - ")[-1].strip()
+                target_hc_list = [h_one] if h_one not in EXCLUDED_HCS else []
+
+            can_rank_rows = []
+            for h_nm in target_hc_list:
+                d_nm = hc_m_all.get(h_nm, "기타")
+                c_val = float(calc_range_metrics(v_cs_d, v_ce_d, [h_nm], is_single_hc=True).get('cancel', 0.0))
+                p_val = float(calc_range_metrics(v_ps_d, v_pe_d, [h_nm], is_single_hc=True).get('cancel', 0.0))
+                can_rank_rows.append({
+                    'dealer': d_nm,
+                    'hc': h_nm,
+                    'label': f"{d_nm}-{h_nm}",
+                    'curr_cancel': c_val,
+                    'prev_cancel': p_val,
+                    'diff_cancel': c_val - p_val
+                })
+
+            df_can_rank = pd.DataFrame(can_rank_rows)
+            if not df_can_rank.empty:
+                df_can_rank = df_can_rank.sort_values(['curr_cancel', 'hc'], ascending=[False, True]).reset_index(drop=True)
+                df_can_rank['rank'] = df_can_rank.index + 1
+
+                th_cr = [
+                    "<div class='vdt-table-container' style='max-height:52vh;'><table class='wow-table'><thead>",
+                    "<tr style='background:#0f172a;color:white;'>"
+                    "<th style='width:10%;'>순위</th>"
+                    "<th style='width:24%;'>소속-이름</th>"
+                    "<th style='width:22%;'>조회 취소액(천원)</th>"
+                    f"<th style='width:22%;'>비교({prev_short}) 취소액</th>"
+                    "<th style='width:22%;'>증감</th></tr></thead><tbody>"
+                ]
+                for _, rr_c in df_can_rank.iterrows():
+                    dv_c = float(rr_c['diff_cancel'])
+                    diff_s = (
+                        f"<span style='color:#dc2626;'>+{dv_c:,.0f} ▲</span>" if dv_c > 0.05
+                        else (f"<span style='color:#2563eb;'>{dv_c:,.0f} ▼</span>" if dv_c < -0.05 else "<span class='wow-same'>-</span>")
+                    )
+                    th_cr.append(
+                        f"<tr>"
+                        f"<td style='text-align:center;font-weight:900;color:#0f172a;'>{int(rr_c['rank'])}등</td>"
+                        f"<td style='text-align:left;padding-left:8px;font-weight:900;color:#1e3a8a;'>{rr_c['label']}</td>"
+                        f"<td style='text-align:right;padding-right:8px;font-weight:900;color:#dc2626;'>{float(rr_c['curr_cancel']):,.0f}</td>"
+                        f"<td style='text-align:right;padding-right:8px;font-weight:800;color:#334155;'>{float(rr_c['prev_cancel']):,.0f}</td>"
+                        f"<td style='text-align:center;'>{diff_s}</td>"
+                        f"</tr>"
+                    )
+                th_cr.append("</tbody></table></div>")
+                st.markdown("".join(th_cr), unsafe_allow_html=True)
+            else:
+                st.info("선택된 기간/대상에 해당하는 취소액 데이터가 없습니다.")
 
         st.markdown("---")
         st.markdown(f"#### 📌 {current_month}월 {CURRENT_TABLE_WEEK} {date_headers.get(CURRENT_TABLE_WEEK, '')} 전체 VDT 현황 표 (기준일: {eff_selected_date})")
@@ -3717,6 +3798,252 @@ if cur_screen == "PROD":
                 'other_combo_detail': other_detail_txt
             }
 
+        def _calc_coupon_users_map(df_sub):
+            """쿠폰 태그별 사용자(대리점-HC명) 및 개수 집계"""
+            out_map = {}
+            if df_sub is None or df_sub.empty:
+                return out_map
+            d = df_sub[df_sub['coupon_tag'].astype(str).str.strip() != ''].copy()
+            if d.empty:
+                return out_map
+            d['_emp'] = np.where(
+                (d['dealer'].astype(str).str.strip() != '') & (d['dealer'].astype(str).str.strip() != '기타'),
+                d['dealer'].astype(str).str.strip() + "-" + d['hc'].astype(str).str.strip(),
+                d['hc'].astype(str).str.strip()
+            )
+            d = d[d['_emp'].str.replace('-', '', regex=False).str.strip() != '']
+            if d.empty:
+                return out_map
+
+            for t_name, g_t in d.groupby('coupon_tag'):
+                if t_name == '집중팩할인':
+                    emp_cnts = {}
+                    for ok, g_ok in g_t.groupby('order_key'):
+                        p_col = g_ok['pname_raw'].astype(str)
+                        sq_col = pd.to_numeric(g_ok['sale_qty'], errors='coerce').fillna(0.0)
+                        qh = float(sq_col[p_col.str.contains('거치대', na=False)].sum()) if p_col.str.contains('거치대', na=False).any() else 0.0
+                        qa = float(sq_col[p_col.str.contains(r'책상장\s*ACC', regex=True, na=False)].sum()) if p_col.str.contains(r'책상장\s*ACC', regex=True, na=False).any() else 0.0
+                        ql = float(sq_col[p_col.str.contains('책상조명', na=False)].sum()) if p_col.str.contains('책상조명', na=False).any() else 0.0
+                        if qh >= 1 and qa >= 1 and ql >= 1:
+                            add_c = 2 if min(qh, qa, ql) >= 2 else 1
+                            emp_nm = str(g_ok['_emp'].iloc[0]).strip()
+                            emp_cnts[emp_nm] = emp_cnts.get(emp_nm, 0) + add_c
+                    out_map[t_name] = sorted(emp_cnts.items(), key=lambda x: (-x[1], x[0]))
+                elif t_name == '조이단독할인쿠폰':
+                    emp_q = {}
+                    for emp_nm, g_e in g_t.groupby('_emp'):
+                        q_sum = float(pd.to_numeric(g_e['qty_cnt'], errors='coerce').fillna(0.0).sum())
+                        if q_sum <= 0:
+                            q_sum = float(g_e['order_key'].nunique())
+                        emp_q[emp_nm] = int(round(q_sum))
+                    out_map[t_name] = sorted(emp_q.items(), key=lambda x: (-x[1], x[0]))
+                else:
+                    emp_o = g_t.groupby('_emp')['order_key'].nunique().to_dict()
+                    out_map[t_name] = sorted(emp_o.items(), key=lambda x: (-x[1], x[0]))
+            return out_map
+
+        def _render_coupon_tab(df_c_src, df_p_src):
+            jb_c, s2_c, sa_c, n_joy_pkg_c, n_all_pkg_c, cp_c = _calc_coupon_summary(df_c_src)
+            jb_p, s2_p, sa_p, n_joy_pkg_p, n_all_pkg_p, cp_p = _calc_coupon_summary(df_p_src)
+            users_c = _calc_coupon_users_map(df_c_src)
+            users_p = _calc_coupon_users_map(df_p_src)
+
+            st.markdown(
+                f"<div class='section-card' style='background:#fffbeb;border:1.5px solid #f59e0b;border-left:6px solid #d97706;margin-top:6px;margin-bottom:8px;'>"
+                f"<div style='font-size:15.5px;font-weight:900;color:#78350f;'>"
+                f"🎟️ 조이 쿠폰 체크 · 조회 <b>{c_disp}</b> vs 비교 <b>{prev_short_lbl}</b></div></div>",
+                unsafe_allow_html=True
+            )
+
+            c2_i = cp_c.get('조이단독할인쿠폰', {'qty': 0, 'sites': 0, 's2_cnt': 0, 'sa_cnt': 0})
+            c2_p = cp_p.get('조이단독할인쿠폰', {'qty': 0, 'sites': 0, 's2_cnt': 0, 'sa_cnt': 0})
+            jip_i = cp_c.get('집중팩할인', {'cnt': 0, 'multi_sites': 0, 'total_jip_cnt': 0, 'joy_num': 0, 'joy_pct': 0.0, 'all_num': 0, 'all_pct': 0.0})
+            jip_p = cp_p.get('집중팩할인', {'cnt': 0, 'multi_sites': 0, 'total_jip_cnt': 0, 'joy_num': 0, 'joy_pct': 0.0, 'all_num': 0, 'all_pct': 0.0})
+            pls_i = cp_c.get('플러스팩', {'cnt': 0, 'joy_num': 0, 'joy_pct': 0.0, 'all_num': 0, 'all_pct': 0.0})
+            pls_p = cp_p.get('플러스팩', {'cnt': 0, 'joy_num': 0, 'joy_pct': 0.0, 'all_num': 0, 'all_pct': 0.0})
+            ful_i = cp_c.get('풀케어팩', {'cnt': 0, 'joy_num': 0, 'joy_pct': 0.0, 'all_num': 0, 'all_pct': 0.0})
+            ful_p = cp_p.get('풀케어팩', {'cnt': 0, 'joy_num': 0, 'joy_pct': 0.0, 'all_num': 0, 'all_pct': 0.0})
+
+            def _fmt_users_badge(t_key):
+                u_list = users_c.get(t_key, [])
+                if not u_list:
+                    return "<div style='font-size:12px;color:#64748b;margin-top:6px;border-top:1px dashed #f59e0b;padding-top:5px;'>사용 내역 없음</div>"
+                txt_items = ", ".join([f"<b>{nm}</b> {cnt}개" for nm, cnt in u_list])
+                return (
+                    f"<div style='font-size:12px;font-weight:800;color:#0f172a;margin-top:6px;"
+                    f"border-top:1px dashed #f59e0b;padding-top:5px;line-height:1.45;'>"
+                    f"👤 사용자: {txt_items}</div>"
+                )
+
+            def _cmp_cnt_txt(cur_v, prev_v):
+                d_v = cur_v - prev_v
+                if d_v > 0:
+                    return f"<span style='color:#dc2626;'>{prev_short_lbl} {prev_v}개 (+{d_v} ▲)</span>"
+                if d_v < 0:
+                    return f"<span style='color:#1d4ed8;'>{prev_short_lbl} {prev_v}개 ({d_v} ▼)</span>"
+                return f"<span style='color:#475569;'>{prev_short_lbl} {prev_v}개 (-)</span>"
+
+            cc1, cc2, cc3, cc4 = st.columns(4)
+            with cc1:
+                st.markdown(
+                    f"<div class='coupon-equal-card'>"
+                    f"<div style='font-size:14px;font-weight:900;color:#78350f;'>조이단독할인쿠폰</div>"
+                    f"<div style='font-size:16px;font-weight:900;color:#0f172a;margin:3px 0;'>총 계약 수량 {c2_i['qty']}개 (현장수 {c2_i['sites']}개)</div>"
+                    f"<div style='font-size:13px;font-weight:900;color:#1e3a8a;'>조이S2 {c2_i['s2_cnt']}개 · 조이A {c2_i['sa_cnt']}개</div>"
+                    f"<div style='font-size:12px;font-weight:900;margin-top:3px;'>{_cmp_cnt_txt(c2_i['qty'], c2_p.get('qty', 0))}</div>"
+                    f"{_fmt_users_badge('조이단독할인쿠폰')}"
+                    f"</div>",
+                    unsafe_allow_html=True
+                )
+            with cc2:
+                st.markdown(
+                    f"<div class='coupon-equal-card'>"
+                    f"<div style='font-size:14px;font-weight:900;color:#78350f;'>집중팩할인</div>"
+                    f"<div style='font-size:13.5px;font-weight:900;color:#0f172a;margin:3px 0;'>총 {jip_i['all_num']}개 현장 / 2set 현장 총{jip_i['multi_sites']}개 (집중팩 {jip_i['total_jip_cnt']}개)</div>"
+                    f"<div style='font-size:12.5px;font-weight:900;color:#b91c1c;background:#fef3c7;border-radius:5px;padding:3px 6px;'>┗ 조이(S2+A) 현장 기준 PKG율 {jip_i['joy_pct']:.1f}% ({jip_i['joy_num']}/{n_joy_pkg_c}개 현장)</div>"
+                    f"<div style='font-size:12px;font-weight:800;color:#334155;margin-top:2px;'>┗ 전체 자녀방책상 현장 기준 PKG율 {jip_i['all_pct']:.1f}% ({jip_i['all_num']}/{n_all_pkg_c}개 현장)</div>"
+                    f"<div style='font-size:12px;font-weight:900;margin-top:2px;'>{_cmp_cnt_txt(jip_i['total_jip_cnt'], jip_p.get('total_jip_cnt', 0))}</div>"
+                    f"{_fmt_users_badge('집중팩할인')}"
+                    f"</div>",
+                    unsafe_allow_html=True
+                )
+            with cc3:
+                st.markdown(
+                    f"<div class='coupon-equal-card'>"
+                    f"<div style='font-size:14px;font-weight:900;color:#78350f;'>플러스팩</div>"
+                    f"<div style='font-size:20px;font-weight:900;color:#0f172a;margin:3px 0;'>{pls_i['cnt']}개</div>"
+                    f"<div style='font-size:12.5px;font-weight:900;color:#b91c1c;background:#fef3c7;border-radius:5px;padding:3px 6px;'>조이(S2+A) 기준 PKG율 {pls_i['joy_pct']:.1f}% ({pls_i['joy_num']}/{n_joy_pkg_c}개 현장)</div>"
+                    f"<div style='font-size:12px;font-weight:800;color:#334155;margin-top:2px;'>전체 자녀방책상 기준 PKG율 {pls_i['all_pct']:.1f}% ({pls_i['all_num']}/{n_all_pkg_c}개 현장)</div>"
+                    f"<div style='font-size:12px;font-weight:900;margin-top:2px;'>{_cmp_cnt_txt(pls_i['cnt'], pls_p.get('cnt', 0))}</div>"
+                    f"{_fmt_users_badge('플러스팩')}"
+                    f"</div>",
+                    unsafe_allow_html=True
+                )
+            with cc4:
+                st.markdown(
+                    f"<div class='coupon-equal-card'>"
+                    f"<div style='font-size:14px;font-weight:900;color:#78350f;'>풀케어팩</div>"
+                    f"<div style='font-size:20px;font-weight:900;color:#0f172a;margin:3px 0;'>{ful_i['cnt']}개</div>"
+                    f"<div style='font-size:12.5px;font-weight:900;color:#b91c1c;background:#fef3c7;border-radius:5px;padding:3px 6px;'>조이(S2+A) 기준 PKG율 {ful_i['joy_pct']:.1f}% ({ful_i['joy_num']}/{n_joy_pkg_c}개 현장)</div>"
+                    f"<div style='font-size:12px;font-weight:800;color:#334155;margin-top:2px;'>전체 자녀방책상 기준 PKG율 {ful_i['all_pct']:.1f}% ({ful_i['all_num']}/{n_all_pkg_c}개 현장)</div>"
+                    f"<div style='font-size:12px;font-weight:900;margin-top:2px;'>{_cmp_cnt_txt(ful_i['cnt'], ful_p.get('cnt', 0))}</div>"
+                    f"{_fmt_users_badge('풀케어팩')}"
+                    f"</div>",
+                    unsafe_allow_html=True
+                )
+
+            if is_wk_view:
+                w_cn = p_sc.split("(")[0].replace("▪️", "").strip()
+                w_pn = p_sp.split("(")[0].replace("▪️", "").strip()
+
+                def _wk_diff_badge(cur_val, prev_val, unit="개"):
+                    d_v = cur_val - prev_val
+                    if abs(d_v) < 0.05:
+                        return "<span style='color:#475569;font-weight:900;'>(전주 比 -)</span>"
+                    pct_t = f" ({d_v/abs(prev_val)*100:+.0f}%)" if prev_val > 0 else ""
+                    if d_v > 0:
+                        return f"<span style='color:#dc2626;font-weight:900;'>(전주 比 +{d_v:,.0f}{unit}{pct_t} ▲)</span>"
+                    return f"<span style='color:#2563eb;font-weight:900;'>(전주 比 {d_v:,.0f}{unit}{pct_t} ▼)</span>"
+
+                st.markdown(
+                    f"<div style='font-size:15px;font-weight:900;color:#1e3a8a;margin:10px 0 6px 2px;'>"
+                    f"📌 주간 비교 ({w_cn} vs {w_pn})</div>",
+                    unsafe_allow_html=True
+                )
+                wk_s1, wk_s2 = st.columns(2)
+                with wk_s1:
+                    st.markdown(
+                        f"<div class='wk-sector-card'>"
+                        f"<div style='font-size:14px;font-weight:900;color:#1e3a8a;margin-bottom:6px;'>📘 조이 책상 주간 비교</div>"
+                        f"<div style='font-size:13.5px;color:#0f172a;line-height:1.7;font-weight:800;'>"
+                        f"• <b>조이 책상(S2+A)</b>: {w_cn} <b>{jb_c:,.0f}개</b> vs {w_pn} <b>{jb_p:,.0f}개</b> {_wk_diff_badge(jb_c, jb_p, '개')}<br>"
+                        f"• <b>조이 S2</b>: {w_cn} <b>{s2_c:,.0f}개</b> vs {w_pn} <b>{s2_p:,.0f}개</b> {_wk_diff_badge(s2_c, s2_p, '개')}<br>"
+                        f"• <b>조이A</b>: {w_cn} <b>{sa_c:,.0f}개</b> vs {w_pn} <b>{sa_p:,.0f}개</b> {_wk_diff_badge(sa_c, sa_p, '개')}"
+                        f"</div></div>",
+                        unsafe_allow_html=True
+                    )
+                with wk_s2:
+                    c2_p_qty = cp_p.get('조이단독할인쿠폰', {}).get('qty', 0)
+                    jip_p_cnt = cp_p.get('집중팩할인', {}).get('cnt', 0)
+                    st.markdown(
+                        f"<div class='wk-sector-card'>"
+                        f"<div style='font-size:14px;font-weight:900;color:#1e3a8a;margin-bottom:6px;'>🎟️ 조이 쿠폰 주간 비교</div>"
+                        f"<div style='font-size:13.5px;color:#0f172a;line-height:1.7;font-weight:800;'>"
+                        f"• <b>조이단독할인쿠폰</b>: {w_cn} <b>{c2_i['qty']}개</b> vs {w_pn} <b>{c2_p_qty}개</b> {_wk_diff_badge(c2_i['qty'], c2_p_qty, '개')}<br>"
+                        f"• <b>집중팩할인</b>: {w_cn} <b>{jip_i['cnt']}개</b> vs {w_pn} <b>{jip_p_cnt}개</b> {_wk_diff_badge(jip_i['cnt'], jip_p_cnt, '개')}"
+                        f"</div></div>",
+                        unsafe_allow_html=True
+                    )
+
+        def _render_junior_matt_tab(df_c_src, df_p_src):
+            jr_names = ['포시즌 주니어 에센셜 매트', '포시즌 주니어 프레시 매트']
+            sel_jr = st.selectbox(
+                "주니어 매트 모델그룹 선택",
+                ["전체(에센셜+프레시)", "포시즌 주니어 에센셜 매트", "포시즌 주니어 프레시 매트"],
+                key="jr_matt_model_sel"
+            )
+            target_models = jr_names if sel_jr == "전체(에센셜+프레시)" else [sel_jr]
+
+            def _prep_jr(df_in):
+                if df_in is None or df_in.empty:
+                    return pd.DataFrame(columns=['emp', 'model', 'qty', 'amt'])
+                sub_j = df_in[df_in['mgrp_raw'].astype(str).str.strip().isin(target_models)].copy()
+                if sub_j.empty:
+                    return pd.DataFrame(columns=['emp', 'model', 'qty', 'amt'])
+                sub_j['emp'] = np.where(
+                    (sub_j['dealer'].astype(str).str.strip() != '') & (sub_j['dealer'].astype(str).str.strip() != '기타'),
+                    sub_j['dealer'].astype(str).str.strip() + "-" + sub_j['hc'].astype(str).str.strip(),
+                    sub_j['hc'].astype(str).str.strip()
+                )
+                sub_j['model'] = sub_j['mgrp_raw'].astype(str).str.strip()
+                return sub_j
+
+            dc_j = _prep_jr(df_c_src)
+            dp_j = _prep_jr(df_p_src)
+
+            tot_cq = float(dc_j['raw_sq'].sum()) if not dc_j.empty else 0.0
+            tot_cv = float(dc_j['val_k'].sum()) if not dc_j.empty else 0.0
+            tot_pq = float(dp_j['raw_sq'].sum()) if not dp_j.empty else 0.0
+            tot_pv = float(dp_j['val_k'].sum()) if not dp_j.empty else 0.0
+
+            st.markdown(
+                f"<div class='section-card' style='background:#eff6ff;border:1.5px solid #93c5fd;border-left:6px solid #1d4ed8;'>"
+                f"<div style='font-size:14.5px;font-weight:900;color:#1e3a8a;'>"
+                f"🛏️ {sel_jr} · 조회({c_disp}): <b>{tot_cq:,.0f}세트 / {tot_cv:,.0f}천원</b> "
+                f"(비교 {prev_short_lbl}: {tot_pq:,.0f}세트 / {tot_pv:,.0f}천원)</div></div>",
+                unsafe_allow_html=True
+            )
+
+            if not dc_j.empty:
+                grp_emp = (
+                    dc_j.groupby('emp', as_index=False)
+                    .agg(세트수량=('raw_sq', 'sum'), 금액=('val_k', 'sum'), 품목=('model', lambda s: ", ".join(sorted(set(s)))))
+                    .sort_values(['금액', '세트수량'], ascending=[False, False])
+                )
+                th_j = [
+                    "<div class='vdt-table-container' style='max-height:48vh;'><table class='wow-table'><thead>",
+                    f"<tr style='background:#1e3a8a;color:white;'>"
+                    "<th style='width:10%;'>순위</th>"
+                    "<th style='width:24%;'>소속-이름</th>"
+                    "<th style='width:26%;'>모델그룹명</th>"
+                    "<th style='width:18%;'>세트수량</th>"
+                    f"<th style='width:22%;'>{mode_kr}액(천원)</th></tr></thead><tbody>"
+                ]
+                for idx_j, r_j in enumerate(grp_emp.itertuples(), start=1):
+                    th_j.append(
+                        f"<tr>"
+                        f"<td style='text-align:center;font-weight:900;'>{idx_j}등</td>"
+                        f"<td style='text-align:left;padding-left:8px;font-weight:900;color:#1e3a8a;'>{r_j.emp}</td>"
+                        f"<td style='text-align:left;padding-left:8px;font-weight:800;color:#334155;'>{r_j.품목}</td>"
+                        f"<td style='text-align:center;font-weight:900;color:#15803d;'>{float(r_j.세트수량):,.0f}세트</td>"
+                        f"<td style='text-align:right;padding-right:8px;font-weight:900;color:#0f172a;'>{float(r_j.금액):,.0f}</td>"
+                        f"</tr>"
+                    )
+                th_j.append("</tbody></table></div>")
+                st.markdown("".join(th_j), unsafe_allow_html=True)
+            else:
+                st.info("선택된 기간에 해당하는 주니어 매트 실적이 없습니다.")
+
         def _render_child_pkg_tab(df_c_src, df_p_src):
             pk_c = _build_child_pkg_analytics(df_c_src)
             pk_p = _build_child_pkg_analytics(df_p_src)
@@ -4147,111 +4474,12 @@ if cur_screen == "PROD":
                     }
                 return joy_base_cnt, s2_base_cnt, sa_base_cnt, n_joy_pkg, n_all_pkg, res
 
-            jb_c, s2_c, sa_c, n_joy_pkg_c, n_all_pkg_c, cp_c = _calc_coupon_summary(f_curr)
-            jb_p, s2_p, sa_p, n_joy_pkg_p, n_all_pkg_p, cp_p = _calc_coupon_summary(f_prev)
-
-            st.markdown(
-                "<div class='section-card' style='background:#fffbeb;border:1.5px solid #f59e0b;border-left:6px solid #d97706;margin-top:10px;margin-bottom:6px;'>"
-                "<div style='font-size:15.5px;font-weight:900;color:#78350f;'>"
-                "🎟️ 조이 쿠폰 체크</div>"
-                "</div>",
-                unsafe_allow_html=True
-            )
-
-            c2_i = cp_c.get('조이단독할인쿠폰', {'qty': 0, 'sites': 0, 's2_cnt': 0, 'sa_cnt': 0})
-            jip_i = cp_c.get('집중팩할인', {'cnt': 0, 'multi_sites': 0, 'total_jip_cnt': 0, 'joy_num': 0, 'joy_pct': 0.0, 'all_num': 0, 'all_pct': 0.0})
-            pls_i = cp_c.get('플러스팩', {'cnt': 0, 'joy_num': 0, 'joy_pct': 0.0, 'all_num': 0, 'all_pct': 0.0})
-            ful_i = cp_c.get('풀케어팩', {'cnt': 0, 'joy_num': 0, 'joy_pct': 0.0, 'all_num': 0, 'all_pct': 0.0})
-
-            cc1, cc2, cc3, cc4 = st.columns(4)
-            with cc1:
-                st.markdown(
-                    f"<div class='coupon-equal-card'>"
-                    f"<div style='font-size:14px;font-weight:900;color:#78350f;'>조이단독할인쿠폰</div>"
-                    f"<div style='font-size:16px;font-weight:900;color:#0f172a;margin:4px 0;'>총 계약 수량 {c2_i['qty']}개 (현장수 {c2_i['sites']}개)</div>"
-                    f"<div style='font-size:13px;font-weight:900;color:#1e3a8a;'>조이S2 {c2_i['s2_cnt']}개 · 조이A {c2_i['sa_cnt']}개</div>"
-                    f"<div style='font-size:12px;color:transparent;'>-</div>"
-                    f"</div>",
-                    unsafe_allow_html=True
-                )
-            with cc2:
-                st.markdown(
-                    f"<div class='coupon-equal-card'>"
-                    f"<div style='font-size:14px;font-weight:900;color:#78350f;'>집중팩할인</div>"
-                    f"<div style='font-size:14px;font-weight:900;color:#0f172a;margin:4px 0;'>총 {jip_i['all_num']}개 현장 / 2set 현장 총{jip_i['multi_sites']}개 (집중팩 {jip_i['total_jip_cnt']}개)</div>"
-                    f"<div style='font-size:13px;font-weight:900;color:#b91c1c;background:#fef3c7;border-radius:5px;padding:3px 6px;'>┗ 조이(S2+A) 현장 기준 PKG율 {jip_i['joy_pct']:.1f}% ({jip_i['joy_num']}/{n_joy_pkg_c}개 현장)</div>"
-                    f"<div style='font-size:12.5px;font-weight:800;color:#334155;margin-top:3px;'>┗ 전체 자녀방책상 현장 기준 PKG율 {jip_i['all_pct']:.1f}% ({jip_i['all_num']}/{n_all_pkg_c}개 현장)</div>"
-                    f"</div>",
-                    unsafe_allow_html=True
-                )
-            with cc3:
-                st.markdown(
-                    f"<div class='coupon-equal-card'>"
-                    f"<div style='font-size:14px;font-weight:900;color:#78350f;'>플러스팩</div>"
-                    f"<div style='font-size:20px;font-weight:900;color:#0f172a;margin:4px 0;'>{pls_i['cnt']}개</div>"
-                    f"<div style='font-size:13px;font-weight:900;color:#b91c1c;background:#fef3c7;border-radius:5px;padding:3px 6px;'>조이(S2+A) 기준 PKG율 {pls_i['joy_pct']:.1f}% ({pls_i['joy_num']}/{n_joy_pkg_c}개 현장)</div>"
-                    f"<div style='font-size:12.5px;font-weight:800;color:#334155;margin-top:3px;'>전체 자녀방책상 기준 PKG율 {pls_i['all_pct']:.1f}% ({pls_i['all_num']}/{n_all_pkg_c}개 현장)</div>"
-                    f"</div>",
-                    unsafe_allow_html=True
-                )
-            with cc4:
-                st.markdown(
-                    f"<div class='coupon-equal-card'>"
-                    f"<div style='font-size:14px;font-weight:900;color:#78350f;'>풀케어팩</div>"
-                    f"<div style='font-size:20px;font-weight:900;color:#0f172a;margin:4px 0;'>{ful_i['cnt']}개</div>"
-                    f"<div style='font-size:13px;font-weight:900;color:#b91c1c;background:#fef3c7;border-radius:5px;padding:3px 6px;'>조이(S2+A) 기준 PKG율 {ful_i['joy_pct']:.1f}% ({ful_i['joy_num']}/{n_joy_pkg_c}개 현장)</div>"
-                    f"<div style='font-size:12.5px;font-weight:800;color:#334155;margin-top:3px;'>전체 자녀방책상 기준 PKG율 {ful_i['all_pct']:.1f}% ({ful_i['all_num']}/{n_all_pkg_c}개 현장)</div>"
-                    f"</div>",
-                    unsafe_allow_html=True
-                )
-
-            if is_wk_view:
-                w_cn = p_sc.split("(")[0].replace("▪️", "").strip()
-                w_pn = p_sp.split("(")[0].replace("▪️", "").strip()
-
-                def _wk_diff_badge(cur_val, prev_val, unit="개"):
-                    d_v = cur_val - prev_val
-                    if abs(d_v) < 0.05:
-                        return "<span style='color:#475569;font-weight:900;'>(전주 比 -)</span>"
-                    pct_t = f" ({d_v/abs(prev_val)*100:+.0f}%)" if prev_val > 0 else ""
-                    if d_v > 0:
-                        return f"<span style='color:#dc2626;font-weight:900;'>(전주 比 +{d_v:,.0f}{unit}{pct_t} ▲)</span>"
-                    return f"<span style='color:#2563eb;font-weight:900;'>(전주 比 {d_v:,.0f}{unit}{pct_t} ▼)</span>"
-
-                st.markdown(
-                    f"<div style='font-size:15px;font-weight:900;color:#1e3a8a;margin:10px 0 6px 2px;'>"
-                    f"📌 주간 비교 ({w_cn} vs {w_pn})</div>",
-                    unsafe_allow_html=True
-                )
-                wk_s1, wk_s2 = st.columns(2)
-                with wk_s1:
-                    st.markdown(
-                        f"<div class='wk-sector-card'>"
-                        f"<div style='font-size:14px;font-weight:900;color:#1e3a8a;margin-bottom:6px;'>📘 조이 책상 주간 비교</div>"
-                        f"<div style='font-size:13.5px;color:#0f172a;line-height:1.7;font-weight:800;'>"
-                        f"• <b>조이 책상(S2+A)</b>: {w_cn} <b>{jb_c:,.0f}개</b> vs {w_pn} <b>{jb_p:,.0f}개</b> {_wk_diff_badge(jb_c, jb_p, '개')}<br>"
-                        f"• <b>조이 S2</b>: {w_cn} <b>{s2_c:,.0f}개</b> vs {w_pn} <b>{s2_p:,.0f}개</b> {_wk_diff_badge(s2_c, s2_p, '개')}<br>"
-                        f"• <b>조이A</b>: {w_cn} <b>{sa_c:,.0f}개</b> vs {w_pn} <b>{sa_p:,.0f}개</b> {_wk_diff_badge(sa_c, sa_p, '개')}"
-                        f"</div></div>",
-                        unsafe_allow_html=True
-                    )
-                with wk_s2:
-                    c2_p_qty = cp_p.get('조이단독할인쿠폰', {}).get('qty', 0)
-                    jip_p_cnt = cp_p.get('집중팩할인', {}).get('cnt', 0)
-                    st.markdown(
-                        f"<div class='wk-sector-card'>"
-                        f"<div style='font-size:14px;font-weight:900;color:#1e3a8a;margin-bottom:6px;'>🎟️ 조이 쿠폰 주간 비교</div>"
-                        f"<div style='font-size:13.5px;color:#0f172a;line-height:1.7;font-weight:800;'>"
-                        f"• <b>조이단독할인쿠폰</b>: {w_cn} <b>{c2_i['qty']}개</b> vs {w_pn} <b>{c2_p_qty}개</b> {_wk_diff_badge(c2_i['qty'], c2_p_qty, '개')}<br>"
-                        f"• <b>집중팩할인</b>: {w_cn} <b>{jip_i['cnt']}개</b> vs {w_pn} <b>{jip_p_cnt}개</b> {_wk_diff_badge(jip_i['cnt'], jip_p_cnt, '개')}"
-                        f"</div></div>",
-                        unsafe_allow_html=True
-                    )
-
-            tab_std, tab_joy, tab_pkg = st.tabs([
+            tab_std, tab_joy, tab_pkg, tab_jr_matt, tab_coupon = st.tabs([
                 "📊 학생방 요약 비교표",
                 "🧩 조이S2·조이A 세분화",
-                "📦 자녀방 PKG·조합 분석"
+                "📦 자녀방 PKG·조합 분석",
+                "🛏️ 주니어 매트",
+                "🎟️ 조이 쿠폰"
             ])
             with tab_std:
                 _render_standard_chart_and_table()
@@ -4359,5 +4587,9 @@ if cur_screen == "PROD":
                     st.plotly_chart(fig_joy, use_container_width=True)
             with tab_pkg:
                 _render_child_pkg_tab(f_curr, f_prev)
+            with tab_jr_matt:
+                _render_junior_matt_tab(f_curr, f_prev)
+            with tab_coupon:
+                _render_coupon_tab(f_curr, f_prev)
         else:
             _render_standard_chart_and_table()
