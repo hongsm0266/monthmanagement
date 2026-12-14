@@ -1666,6 +1666,7 @@ if cur_screen == "VDT":
             st.markdown(f"<div style='font-size:15px;font-weight:900;color:#0f172a;margin:4px 0 8px 0;'>📉 조회 기간({curr_disp_label}) 인원별 취소액 순위 · {ct}</div>", unsafe_allow_html=True)
             hc_m_all = trend_pack.get('hc_master', {})
             ex_hcs_all = trend_pack.get('existing_hcs', [])
+            r_snap_all = trend_pack.get('raw_snap', {})
 
             if vt == "충청호남팀 전체":
                 target_hc_list = [h for h in ex_hcs_all if h not in EXCLUDED_HCS]
@@ -1679,11 +1680,19 @@ if cur_screen == "VDT":
                 h_one = vt.replace("👤 ", "").split(" - ")[-1].strip()
                 target_hc_list = [h_one] if h_one not in EXCLUDED_HCS else []
 
+            def _hc_cancel_in_range(hc_k, sd_r, ed_r):
+                m_s = ed_r.replace(day=1)
+                v_e = [d for d, hcs in r_snap_all.items() if d <= ed_r and d >= m_s and hc_k in hcs and 'cancel' in hcs[hc_k]]
+                v_p = [d for d, hcs in r_snap_all.items() if d < sd_r and d >= m_s and hc_k in hcs and 'cancel' in hcs[hc_k]]
+                val_e = float(r_snap_all[max(v_e)][hc_k].get('cancel', 0.0)) if v_e else 0.0
+                val_p = float(r_snap_all[max(v_p)][hc_k].get('cancel', 0.0)) if v_p else 0.0
+                return val_e - val_p
+
             can_rank_rows = []
             for h_nm in target_hc_list:
                 d_nm = hc_m_all.get(h_nm, "기타")
-                c_val = float(calc_range_metrics(v_cs_d, v_ce_d, [h_nm], is_single_hc=True).get('cancel', 0.0))
-                p_val = float(calc_range_metrics(v_ps_d, v_pe_d, [h_nm], is_single_hc=True).get('cancel', 0.0))
+                c_val = _hc_cancel_in_range(h_nm, v_cs_d, v_ce_d)
+                p_val = _hc_cancel_in_range(h_nm, v_ps_d, v_pe_d)
                 can_rank_rows.append({
                     'dealer': d_nm,
                     'hc': h_nm,
@@ -3846,7 +3855,6 @@ if cur_screen == "PROD":
             jb_c, s2_c, sa_c, n_joy_pkg_c, n_all_pkg_c, cp_c = _calc_coupon_summary(df_c_src)
             jb_p, s2_p, sa_p, n_joy_pkg_p, n_all_pkg_p, cp_p = _calc_coupon_summary(df_p_src)
             users_c = _calc_coupon_users_map(df_c_src)
-            users_p = _calc_coupon_users_map(df_p_src)
 
             st.markdown(
                 f"<div class='section-card' style='background:#fffbeb;border:1.5px solid #f59e0b;border-left:6px solid #d97706;margin-top:6px;margin-bottom:8px;'>"
@@ -4474,13 +4482,15 @@ if cur_screen == "PROD":
                     }
                 return joy_base_cnt, s2_base_cnt, sa_base_cnt, n_joy_pkg, n_all_pkg, res
 
-            tab_std, tab_joy, tab_pkg, tab_jr_matt, tab_coupon = st.tabs([
+            tab_coupon, tab_std, tab_joy, tab_pkg, tab_jr_matt = st.tabs([
+                "🎟️ 조이 쿠폰",
                 "📊 학생방 요약 비교표",
                 "🧩 조이S2·조이A 세분화",
                 "📦 자녀방 PKG·조합 분석",
-                "🛏️ 주니어 매트",
-                "🎟️ 조이 쿠폰"
+                "🛏️ 주니어 매트"
             ])
+            with tab_coupon:
+                _render_coupon_tab(f_curr, f_prev)
             with tab_std:
                 _render_standard_chart_and_table()
             with tab_joy:
@@ -4589,7 +4599,5 @@ if cur_screen == "PROD":
                 _render_child_pkg_tab(f_curr, f_prev)
             with tab_jr_matt:
                 _render_junior_matt_tab(f_curr, f_prev)
-            with tab_coupon:
-                _render_coupon_tab(f_curr, f_prev)
         else:
             _render_standard_chart_and_table()
